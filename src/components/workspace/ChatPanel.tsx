@@ -1,0 +1,386 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { t } from "@/lib/strings";
+import { FIRST_MESSAGE_KEY, type Message, type Suggestion } from "@/lib/types";
+import { Markdown } from "@/components/Markdown";
+import { Button, cn, ErrorText, Spinner } from "@/components/ui";
+import { ENTERPRISES_CHANGED } from "@/components/EnterpriseSidebar";
+import type { WorkspaceData } from "./useWorkspace";
+import { ProblemCard, SolutionList } from "./ProblemsPanel";
+import type { Actions } from "./Workspace";
+
+type StreamEvent =
+  | { type: "user"; message: Message }
+  | { type: "text"; text: string }
+  | { type: "done"; message: Message | null; extraction?: { proposalCount?: number; outcomeRecorded?: boolean; error?: string } }
+  | { type: "error"; error: string };
+
+/** How many user messages between automatic problem analyses. */
+const ANALYSE_EVERY = 3;
+
+export function ChatPanel({ ws, actions }: { ws: WorkspaceData; actions: Actions }) {
+  const [input, setInput] = useState("");
+  const [streaming, setStreaming] = useState<string | null>(null);
+  const [pendingUser, setPendingUser] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [failedText, setFailedText] = useState<string | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const bottomRef = useRef<HTMLDivElement>(null);
+  const startedRef = useRef(false);
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [ws.messages.length, streaming, pendingUser, ws.proposals.length]);
+
+  async function send(text: string) {
+    const message = text.trim();
+    if (!message || busy) return;
+    setError("");
+    setFailedText(null);
+    if (!navigator.onLine) {
+      setError(t.offline);
+      setFailedText(message);
+      return;
+    }
+    setBusy(true);
+    setPendingUser(message);
+    setStreaming("");
+    setInput("");
+    let ok = false;
+    try {
+      const res = await fetch(`/api/enterprises/${ws.id}/chat`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ message }),
+      });
+      if (!res.ok || !res.body) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error((data as { error?: string }).error ?? `Request failed (${res.status})`);
+      }
+      const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+      let buffer = "";
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += value;
+        const lines = buffer.split("\n");
+        buffer = lines.pop() ?? "";
+        for (const line of lines) {
+          if (!line.trim()) continue;
+          const ev = JSON.parse(line) as StreamEvent;
+          if (ev.type === "user") {
+            ws.setMessages((m) => [...m, ev.message]);
+            setPendingUser(null);
+          } else if (ev.type === "text") {
+            setStreaming(ev.text);
+          } else if (ev.type === "done") {
+            if (ev.message) ws.setMessages((m) => [...m, ev.message!]);
+            ok = true;
+            void ws.loadProposals();
+            void ws.loadFacts();
+            if (ev.extraction?.outcomeRecorded) {
+              void ws.loadProblems();
+              void ws.loadOutcomes();
+            }
+            window.dispatchEvent(new Event(ENTERPRISES_CHANGED));
+          } else if (ev.type === "error") {
+            throw new Error(ev.error);
+          }
+        }
+      }
+      if (!ok) throw new Error("The reply was interrupted.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Something went wrong.");
+      setFailedText(message);
+    } finally {
+      setBusy(false);
+      setStreaming(null);
+      setPendingUser(null);
+    }
+
+    if (ok) {
+      // Dynamic problem identification after every few messages.
+      const count = ws.messages.filter((m) => m.role === "user" && !m.metadata?.kind).length + 1;
+      if (count % ANALYSE_EVERY === 0) void actions.findProblems(true);
+    }
+  }
+
+  // A newly created enterprise sends its description as the first message.
+  useEffect(() => {
+    if (ws.loading || startedRef.current) return;
+    startedRef.current = true;
+    const key = FIRST_MESSAGE_KEY(ws.id);
+    const first = sessionStorage.getItem(key);
+    if (first && ws.messages.length === 0) {
+      sessionStorage.removeItem(key);
+      // Deferred so it runs outside the effect body.
+      setTimeout(() => void send(first), 0);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- run once after load
+  }, [ws.loading]);
+
+  const lastAssistant = [...ws.messages].reverse().find((m) => m.role === "assistant");
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex-1 overflow-y-auto px-3 py-4 md:px-6">
+        <div className="mx-auto flex max-w-2xl flex-col gap-3">
+          {ws.messages.length === 0 && !pendingUser && !ws.loading && (
+            <p className="py-8 text-center text-sm text-muted">
+              Start by telling the AI what you know about this enterprise — costs, products, customers, problems.
+            </p>
+          )}
+          {ws.messages.map((m) => (
+            <MessageBubble
+              key={m.id}
+              m={m}
+              ws={ws}
+              actions={actions}
+              showSuggestions={m.id === lastAssistant?.id && !busy}
+              onSuggestion={(s) => send(s.prompt)}
+            />
+          ))}
+          {pendingUser && <UserBubble text={pendingUser} />}
+          {streaming !== null && (
+            <div className="max-w-full text-[15px]">
+              {streaming ? (
+                <Markdown>{streaming}</Markdown>
+              ) : (
+                <span className="inline-flex items-center gap-2 text-sm text-muted">
+                  <Spinner /> {t.thinking}
+                </span>
+              )}
+            </div>
+          )}
+          {actions.working && (
+            <span className="inline-flex items-center gap-2 text-sm text-muted">
+              <Spinner /> {actions.working}
+            </span>
+          )}
+          {ws.proposals.length > 0 && !busy && (
+            <div className="flex items-center justify-between gap-3 rounded-2xl border border-accent/40 bg-accent/10 px-4 py-3">
+              <span className="text-sm font-medium">✦ {t.proposalsPending(ws.proposals.length)}</span>
+              <Button size="sm" onClick={actions.openProposals}>
+                {t.review}
+              </Button>
+            </div>
+          )}
+          {error && (
+            <div className="flex flex-col gap-2">
+              <ErrorText>{error}</ErrorText>
+              {failedText && (
+                <Button variant="secondary" size="sm" className="self-start" onClick={() => send(failedText)}>
+                  {t.retry}
+                </Button>
+              )}
+            </div>
+          )}
+          <div ref={bottomRef} />
+        </div>
+      </div>
+
+      <div className="border-t border-line bg-bg p-3 md:px-6">
+        <form
+          className="mx-auto max-w-2xl rounded-2xl border border-line bg-surface p-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void send(input);
+          }}
+        >
+          <textarea
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey && !("ontouchstart" in window)) {
+                e.preventDefault();
+                void send(input);
+              }
+            }}
+            rows={Math.min(5, Math.max(1, input.split("\n").length))}
+            placeholder={t.inputPlaceholder}
+            aria-label={t.inputPlaceholder}
+            className="w-full resize-none bg-transparent px-2 py-1.5 text-base placeholder:text-muted focus:outline-none"
+          />
+          <div className="flex items-center justify-between gap-2">
+            <div className="relative flex items-center gap-1">
+              <Button type="button" variant="ghost" size="sm" aria-label="More actions" onClick={() => setMenuOpen((o) => !o)}>
+                ＋
+              </Button>
+              {menuOpen && (
+                <div className="absolute bottom-10 left-0 z-20 flex w-56 flex-col rounded-xl border border-line bg-surface p-1 shadow-lg">
+                  {[
+                    [t.findProblems, () => actions.findProblems(false)],
+                    [t.makeOutput, () => actions.openCreateOutput(null)],
+                    [t.recordOutcome, () => actions.openOutcome(null, null)],
+                    [t.summary, () => actions.makeSummary()],
+                  ].map(([label, fn]) => (
+                    <button
+                      key={label as string}
+                      type="button"
+                      className="rounded-lg px-3 py-2 text-left text-sm hover:bg-surface-2"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        (fn as () => void)();
+                      }}
+                    >
+                      {label as string}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <MicButton onText={(txt) => setInput((v) => (v ? v + " " : "") + txt)} />
+            </div>
+            <Button type="submit" size="sm" disabled={busy || !input.trim()} aria-label={t.send}>
+              {busy ? <Spinner /> : "↑"}
+            </Button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+function UserBubble({ text, id }: { text: string; id?: string }) {
+  return (
+    <div id={id} className="ml-auto max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-surface-2 px-4 py-2.5 text-[15px]">
+      {text}
+    </div>
+  );
+}
+
+function MessageBubble({
+  m,
+  ws,
+  actions,
+  showSuggestions,
+  onSuggestion,
+}: {
+  m: Message;
+  ws: WorkspaceData;
+  actions: Actions;
+  showSuggestions: boolean;
+  onSuggestion: (s: Suggestion) => void;
+}) {
+  if (m.role === "user") return <UserBubble id={`msg-${m.id}`} text={m.content} />;
+  const meta = m.metadata ?? {};
+  const output = meta.output_id ? ws.outputs.find((o) => o.id === meta.output_id) : undefined;
+  const problems = meta.problem_ids?.length ? ws.problems.filter((p) => meta.problem_ids!.includes(p.id)) : [];
+  const solutionProblem = meta.kind === "solutions" ? ws.problems.find((p) => p.id === meta.problem_id) : undefined;
+
+  return (
+    <div id={`msg-${m.id}`} className="flex max-w-full flex-col gap-2 text-[15px]">
+      <Markdown>{m.content}</Markdown>
+      {problems.length > 0 && (
+        <div className="flex flex-col gap-2">
+          {problems.map((p) => (
+            <ProblemCard key={p.id} problem={p} ws={ws} actions={actions} compact />
+          ))}
+        </div>
+      )}
+      {solutionProblem && <SolutionList problem={solutionProblem} ws={ws} actions={actions} />}
+      {output && (
+        <Button variant="secondary" size="sm" className="self-start" onClick={() => actions.openOutput(output.id)}>
+          📄 {output.title}
+        </Button>
+      )}
+      {meta.kind === "chat" && m.content.length > 400 && (
+        <button
+          type="button"
+          className="self-start text-xs text-muted underline"
+          onClick={() => actions.saveAsOutput(m.content)}
+        >
+          Save as output
+        </button>
+      )}
+      {showSuggestions && meta.suggestions && meta.suggestions.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {meta.suggestions.map((s) => (
+            <button
+              key={s.label}
+              type="button"
+              onClick={() => onSuggestion(s)}
+              className="rounded-full border border-line px-3 py-1.5 text-sm hover:bg-surface-2"
+            >
+              {s.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- Voice input
+
+type Recognition = {
+  lang: string;
+  interimResults: boolean;
+  continuous: boolean;
+  start: () => void;
+  stop: () => void;
+  onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+  onend: (() => void) | null;
+  onerror: (() => void) | null;
+};
+
+function MicButton({ onText }: { onText: (text: string) => void }) {
+  const [lang, setLang] = useState<"en-IN" | "hi-IN">("en-IN");
+  const [listening, setListening] = useState(false);
+  const recRef = useRef<Recognition | null>(null);
+
+  function toggle() {
+    if (listening) {
+      recRef.current?.stop();
+      return;
+    }
+    const w = window as unknown as { SpeechRecognition?: new () => Recognition; webkitSpeechRecognition?: new () => Recognition };
+    const Ctor = w.SpeechRecognition ?? w.webkitSpeechRecognition;
+    if (!Ctor) {
+      alert(t.micUnsupported);
+      return;
+    }
+    const rec = new Ctor();
+    rec.lang = lang;
+    rec.interimResults = false;
+    rec.continuous = false;
+    rec.onresult = (e) => {
+      const text = Array.from(e.results)
+        .map((r) => r[0]?.transcript ?? "")
+        .join(" ")
+        .trim();
+      if (text) onText(text);
+    };
+    rec.onend = () => setListening(false);
+    rec.onerror = () => setListening(false);
+    recRef.current = rec;
+    setListening(true);
+    rec.start();
+  }
+
+  return (
+    <>
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        aria-label={listening ? "Stop voice input" : "Voice input"}
+        onClick={toggle}
+        className={cn(listening && "bg-red-500/15 text-red-600")}
+      >
+        🎙
+      </Button>
+      <button
+        type="button"
+        className="rounded-md px-1.5 py-0.5 text-[11px] text-muted hover:bg-surface-2"
+        onClick={() => setLang((l) => (l === "en-IN" ? "hi-IN" : "en-IN"))}
+        aria-label="Voice language"
+        title="Voice language"
+      >
+        {lang === "en-IN" ? "EN" : "हि"}
+      </button>
+    </>
+  );
+}
+

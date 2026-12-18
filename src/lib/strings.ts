@@ -1,0 +1,92 @@
+// All user-facing text in one place, so Hindi/Marathi can be added later.
+
+export const t = {
+  appName: "MSME Mitra",
+  tagline: "AI workspace for supporting micro and small enterprises",
+
+  // Login
+  signInTitle: "Sign in",
+  signInHelp: "Enter your email. We'll send you a sign-in link — no password needed.",
+  email: "Email",
+  sendLink: "Send sign-in link",
+  linkSent: "Check your email and open the link on this device.",
+  signOut: "Sign out",
+
+  // Enterprise list
+  enterprises: "Enterprises",
+  newEnterprise: "New enterprise",
+  search: "Search enterprises",
+  noEnterprises: "No enterprises yet. Create the first one.",
+  profileComplete: "profile complete",
+  lastActivity: "Last activity",
+
+  // New enterprise form
+  newEnterpriseHelp: "Start with whatever information is available.",
+  nameLabel: "Enterprise name or identifier",
+  namePlaceholder: "e.g. Sunita's herbal products unit",
+  contactLabel: "Entrepreneur / contact person",
+  contactPlaceholder: "Name",
+  locationLabel: "Location",
+  locationPlaceholder: "Village, town or district",
+  sectorLabel: "Sector",
+  sectorPlaceholder: "Select or enter sector",
+  descriptionLabel: "Tell us about this enterprise",
+  descriptionPlaceholder:
+    "What does it do? Who runs it? What does it sell? Enter whatever you currently know...",
+  aiAssistTitle: "AI-assisted profile creation",
+  aiAssistBody:
+    "The AI extracts relevant information from your description and proposes profile updates for your review.",
+  createEnterprise: "Create enterprise",
+  creating: "Creating…",
+
+  // Workspace
+  workspace: "Enterprise workspace",
+  inputPlaceholder: "Ask anything or add information...",
+  send: "Send",
+  thinking: "Thinking…",
+  chat: "Chat",
+  profile: "Profile",
+  problems: "Problems",
+  outputs: "Outputs",
+  findProblems: "Find problems",
+  summary: "Enterprise summary",
+  proposalsPending: (n: number) => `${n} profile update${n === 1 ? "" : "s"} proposed`,
+  review: "Review",
+  accept: "Accept",
+  reject: "Reject",
+  acceptAll: "Accept all",
+  edit: "Edit",
+  save: "Save",
+  cancel: "Cancel",
+  close: "Close",
+  unknown: "Not known yet",
+  facts: "Facts behind this",
+  researchSolutions: "Research solutions",
+  researching: "Researching…",
+  choose: "Choose",
+  chosen: "Chosen",
+  makeOutput: "Create output",
+  recordOutcome: "Record outcome",
+  copy: "Copy",
+  copied: "Copied",
+  shareWhatsApp: "Share on WhatsApp",
+  downloadPdf: "Download PDF",
+  micUnsupported: "Voice input is not supported in this browser.",
+  retry: "Retry",
+  offline: "You seem to be offline. Your message was not sent.",
+  joinOrg: "Join a colleague's organisation",
+  joinCode: "Join code",
+  join: "Join",
+  yourJoinCode: "Your organisation's join code (share with colleagues)",
+};
+
+export const SECTORS = [
+  "Food processing",
+  "Handloom / textiles",
+  "Herbal / cosmetics",
+  "Agriculture / allied",
+  "Handicrafts",
+  "Retail / trading",
+  "Services",
+  "Manufacturing",
+];

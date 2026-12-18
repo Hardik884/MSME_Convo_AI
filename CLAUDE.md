@@ -1,0 +1,42 @@
+@AGENTS.md
+
+# MSME Mitra
+
+A conversational AI workspace for consultants and NGO field staff who help micro and small
+enterprises in India. Users capture information about an enterprise through chat; the AI
+builds a structured profile, asks follow-up questions, identifies problems, researches
+solutions, produces usable outputs, and learns from outcomes.
+
+## Seven capabilities (all in one chat workspace)
+1. Information capture – user types/speaks notes into chat.
+2. Enterprise memory – structured profile (6 discovery sections) + facts with embeddings.
+3. Dynamic investigation – AI asks follow-ups aimed at the weakest profile sections.
+4. Problem identification – problems with evidence (fact ids), severity, priority.
+5. Solution development – web research (Tavily) + 2-4 compared options.
+6. Execution – AI produces usable outputs (messages, costings, checklists, plans).
+7. Outcome and learning – results recorded, problem status + profile updated.
+
+Six discovery sections: business, value_creation, economics, operations, aspirations,
+constraints_opportunities.
+
+## Constraints
+- Must run entirely on free tiers: Next.js (App Router, TypeScript) on Vercel Hobby,
+  Supabase free (Postgres, Auth, pgvector), Google Gemini API free tier, Tavily free tier.
+- All LLM calls go through `src/lib/ai/provider.ts`. Provider and model names come from env
+  vars (`AI_PROVIDER=gemini|groq`, `AI_MODEL`, `AI_EMBED_MODEL`).
+- Mobile-first UI (field staff use low-cost Android phones on slow networks). Tailwind with
+  small in-house components in `src/components/ui.tsx` (no heavy client libraries).
+  Dark and light mode follow the system setting.
+- Simple English in the UI; all UI strings live in `src/lib/strings.ts` (Hindi/Marathi later).
+- Never store secrets in code. Use `.env.local`; `.env.example` documents every variable.
+- Every AI-proposed change to the enterprise profile must be reviewed (accept/edit/reject)
+  by the user before it is saved.
+- Supabase Row Level Security: users only see enterprises of their own organisation.
+- Small, readable code. README explains setup and deployment for a non-expert.
+
+## Architecture notes
+- Next.js 16 with Cache Components: pages are thin server files that render client
+  components inside `<Suspense>`. Data is read in the browser with the Supabase browser
+  client (RLS protects it). AI work happens in route handlers under `src/app/api/`.
+- `src/proxy.ts` refreshes the Supabase session cookie and redirects signed-out users.
+- Database schema: `supabase/migrations/`. Run tests with `npm test`.

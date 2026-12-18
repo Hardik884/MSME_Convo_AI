@@ -1,0 +1,98 @@
+import { z } from "zod";
+import { errorResponse, HttpError, requireUser } from "@/lib/supabase/server";
+import { buildContext, touchEnterprise } from "@/lib/ai/memory";
+import { extractAndSave, type ExtractionResult } from "@/lib/ai/extract";
+import { streamText } from "@/lib/ai/provider";
+import { chatSystem } from "@/lib/ai/prompts";
+import { splitSuggestions, visibleStreamText } from "@/lib/ai/parse";
+import { weakestSections, SECTION_INFO } from "@/lib/profile";
+
+const Body = z.object({ message: z.string().trim().min(1).max(8000) });
+
+/**
+ * One chat turn. Streams newline-delimited JSON events:
+ *   {"type":"user","message":{...}}      the saved user message
+ *   {"type":"text","text":"..."}         reply text so far (replace, not append)
+ *   {"type":"done","message":{...},"extraction":{...}}
+ *   {"type":"error","error":"..."}
+ */
+export async function POST(req: Request, ctx: RouteContext<"/api/enterprises/[id]/chat">) {
+  try {
+    const { id } = await ctx.params;
+    const { db } = await requireUser();
+    const parsed = Body.safeParse(await req.json().catch(() => null));
+    if (!parsed.success) throw new HttpError(400, "Message is empty or too long.");
+    const text = parsed.data.message;
+
+    const { data: userMsg, error } = await db
+      .from("messages")
+      .insert({ enterprise_id: id, role: "user", content: text })
+      .select("*")
+      .single();
+    if (error || !userMsg) throw new HttpError(404, "Enterprise not found.");
+
+    const context = await buildContext(db, id, text);
+    const weak = weakestSections(context.profile, 2).map((k) => SECTION_INFO[k].title);
+
+    const encoder = new TextEncoder();
+    const stream = new ReadableStream({
+      async start(controller) {
+        const send = (event: object) => controller.enqueue(encoder.encode(JSON.stringify(event) + "\n"));
+        send({ type: "user", message: userMsg });
+
+        // Capability 1+2 (and 7): extraction runs in parallel with the reply.
+        const extraction: Promise<ExtractionResult | { error: string }> = extractAndSave(db, {
+          enterpriseId: id,
+          messageId: userMsg.id,
+          text,
+          profile: context.profile,
+          contextText: context.text,
+          problems: context.problems,
+        }).catch((err) => {
+          console.error("Extraction failed", err);
+          return { error: err instanceof Error ? err.message : "Extraction failed" };
+        });
+
+        let full = "";
+        try {
+          for await (const chunk of streamText({
+            system: chatSystem(weak),
+            messages: [
+              { role: "user", content: `${context.text}\n\n(End of context. The conversation follows.)` },
+              { role: "assistant", content: "Understood. I have the enterprise context." },
+              ...context.history,
+            ],
+          })) {
+            full += chunk;
+            send({ type: "text", text: visibleStreamText(full) });
+          }
+          const { text: reply, suggestions } = splitSuggestions(full);
+          const { data: assistantMsg } = await db
+            .from("messages")
+            .insert({
+              enterprise_id: id,
+              role: "assistant",
+              content: reply || "Noted.",
+              metadata: { kind: "chat", suggestions },
+            })
+            .select("*")
+            .single();
+          const extractionResult = await extraction;
+          await touchEnterprise(db, id);
+          send({ type: "done", message: assistantMsg, extraction: extractionResult });
+        } catch (err) {
+          await extraction;
+          send({ type: "error", error: err instanceof Error ? err.message : "Something went wrong." });
+        } finally {
+          controller.close();
+        }
+      },
+    });
+
+    return new Response(stream, {
+      headers: { "content-type": "application/x-ndjson; charset=utf-8", "cache-control": "no-store" },
+    });
+  } catch (err) {
+    return errorResponse(err);
+  }
+}
