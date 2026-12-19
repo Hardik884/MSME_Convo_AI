@@ -5,7 +5,9 @@ import { OUTPUT_TYPES } from "@/lib/ai/schemas";
 import { t } from "@/lib/strings";
 import type { Output } from "@/lib/types";
 import { Markdown } from "@/components/Markdown";
-import { Badge, Button, Card, Sheet } from "@/components/ui";
+import { supabaseBrowser } from "@/lib/supabase/client";
+import { Badge, Button, Card, ErrorText, Sheet, Textarea } from "@/components/ui";
+import { FeedbackButtons } from "./FeedbackButtons";
 import type { WorkspaceData } from "./useWorkspace";
 import type { Actions } from "./Workspace";
 
@@ -40,10 +42,23 @@ export function OutputsPanel({ ws, actions }: { ws: WorkspaceData; actions: Acti
   );
 }
 
-/** Shows an output with Copy, WhatsApp share and PDF (browser print) buttons. */
-export function OutputViewer({ output, onClose }: { output: Output | null; onClose: () => void }) {
+/** Shows an output with Copy, WhatsApp share, PDF (browser print), Edit and feedback buttons. */
+export function OutputViewer({ ws, output, onClose }: { ws: WorkspaceData; output: Output | null; onClose: () => void }) {
   const [copied, setCopied] = useState(false);
+  const [draft, setDraft] = useState<string | null>(null);
+  const [error, setError] = useState("");
   if (!output) return null;
+
+  async function saveEdit() {
+    setError("");
+    const { error: upErr } = await supabaseBrowser()
+      .from("outputs")
+      .update({ content: draft, edited: true })
+      .eq("id", output!.id);
+    if (upErr) return setError(upErr.message);
+    await ws.loadOutputs();
+    setDraft(null);
+  }
 
   async function copy() {
     await navigator.clipboard.writeText(output!.content);
@@ -55,8 +70,31 @@ export function OutputViewer({ output, onClose }: { output: Output | null; onClo
   const waText = output.content.length > 3500 ? output.content.slice(0, 3500) + "…" : output.content;
 
   return (
-    <Sheet open onClose={onClose} title={output.title}>
-      <div className="no-print mb-3 flex flex-wrap gap-2">
+    <Sheet
+      open
+      onClose={() => {
+        setDraft(null);
+        onClose();
+      }}
+      title={output.title}
+    >
+      {draft !== null ? (
+        <div className="flex flex-col gap-2">
+          <p className="text-xs text-muted">{t.editedNote}</p>
+          <Textarea rows={16} value={draft} onChange={(e) => setDraft(e.target.value)} className="font-mono text-sm" />
+          <ErrorText>{error}</ErrorText>
+          <div className="flex gap-2">
+            <Button size="sm" onClick={saveEdit} disabled={!draft.trim()}>
+              {t.save}
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setDraft(null)}>
+              {t.cancel}
+            </Button>
+          </div>
+        </div>
+      ) : (
+      <>
+      <div className="no-print mb-3 flex flex-wrap items-center gap-2">
         <Button size="sm" variant="secondary" onClick={copy}>
           {copied ? t.copied : t.copy}
         </Button>
@@ -71,11 +109,17 @@ export function OutputViewer({ output, onClose }: { output: Output | null; onClo
         <Button size="sm" variant="secondary" onClick={() => window.print()}>
           {t.downloadPdf}
         </Button>
+        <Button size="sm" variant="secondary" onClick={() => setDraft(output.content)}>
+          {t.editOutput}
+        </Button>
+        <FeedbackButtons ws={ws} outputId={output.id} />
       </div>
       <div className="print-area text-[15px]">
         <h1 className="mb-2 hidden text-xl font-semibold print:block">{output.title}</h1>
         <Markdown>{output.content}</Markdown>
       </div>
+      </>
+      )}
     </Sheet>
   );
 }

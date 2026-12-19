@@ -7,6 +7,7 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import { normalizeProfile, overallCompleteness } from "@/lib/profile";
 import { t } from "@/lib/strings";
 import type { Enterprise } from "@/lib/types";
+import { InstallButton } from "@/components/AppChrome";
 import { Button, cn, ErrorText, Input, Label, Progress, Sheet } from "@/components/ui";
 
 export const ENTERPRISES_CHANGED = "enterprises:changed";
@@ -62,7 +63,8 @@ export function EnterpriseSidebar() {
       )}
     >
       <div className="flex items-center justify-between gap-2 px-4 pt-4">
-        <h1 className="text-lg font-semibold">{t.enterprises}</h1>
+        <h1 className="mr-auto text-lg font-semibold">{t.enterprises}</h1>
+        <InstallButton />
         <Button variant="ghost" size="sm" onClick={() => setSettingsOpen(true)} aria-label="Account and organisation">
           ⚙︎
         </Button>
@@ -71,12 +73,26 @@ export function EnterpriseSidebar() {
         <Link href="/enterprises/new" className="rounded-xl bg-accent px-4 py-2.5 text-center text-sm font-medium text-white hover:bg-accent-strong">
           + {t.newEnterprise}
         </Link>
+        <Link
+          href="/enterprises/library"
+          className={cn(
+            "rounded-xl border border-line px-4 py-2 text-center text-sm font-medium hover:bg-surface-2",
+            pathname === "/enterprises/library" && "bg-surface-2",
+          )}
+        >
+          📚 {t.library}
+        </Link>
         <Input placeholder={t.search} value={query} onChange={(e) => setQuery(e.target.value)} aria-label={t.search} />
       </div>
       <ErrorText>{error}</ErrorText>
       <nav className="flex-1 overflow-y-auto px-2 pb-4">
         {items === null && <p className="px-2 text-sm text-muted">Loading…</p>}
-        {items?.length === 0 && <p className="px-2 text-sm text-muted">{t.noEnterprises}</p>}
+        {items?.length === 0 && (
+          <div className="flex flex-col gap-2 px-2">
+            <p className="text-sm text-muted">{t.noEnterprises}</p>
+            <DemoButton onDone={load} />
+          </div>
+        )}
         <ul className="flex flex-col gap-1">
           {filtered.map((e) => {
             const active = pathname === `/enterprises/${e.id}`;
@@ -157,11 +173,41 @@ function OrgSettings({ open, onClose }: { open: boolean; onClose: () => void }) 
           </div>
           <p className="mt-1 text-xs text-muted">Joining moves you out of your current organisation.</p>
         </div>
+        <div>
+          <Label>{t.demoData}</Label>
+          <DemoButton
+            onDone={() => {
+              window.dispatchEvent(new Event(ENTERPRISES_CHANGED));
+              onClose();
+            }}
+          />
+        </div>
         <ErrorText>{msg}</ErrorText>
         <Button variant="secondary" onClick={signOut}>
           {t.signOut}
         </Button>
       </div>
     </Sheet>
+  );
+}
+
+function DemoButton({ onDone }: { onDone: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function seed() {
+    setBusy(true);
+    setError("");
+    const { error } = await supabaseBrowser().rpc("seed_demo_enterprises");
+    setBusy(false);
+    if (error) return setError(error.message);
+    onDone();
+  }
+  return (
+    <>
+      <Button variant="secondary" size="sm" onClick={seed} disabled={busy}>
+        {busy ? t.creating : t.addDemo}
+      </Button>
+      <ErrorText>{error}</ErrorText>
+    </>
   );
 }

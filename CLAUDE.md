@@ -1,6 +1,6 @@
 @AGENTS.md
 
-# MSME Mitra
+# MSME Conversational AI
 
 A conversational AI workspace for consultants and NGO field staff who help micro and small
 enterprises in India. Users capture information about an enterprise through chat; the AI

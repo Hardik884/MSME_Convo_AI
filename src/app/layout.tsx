@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "MSME Mitra",
+  title: "MSME Conversational AI",
   description: "AI workspace for supporting micro and small enterprises",
 };
 

@@ -53,3 +53,27 @@ export function researchToText(results: SearchResult[]): string {
   if (!results.length) return "(No web results available – rely on general knowledge and say that prices/suppliers must be verified.)";
   return results.map((r, i) => `[${i + 1}] ${r.title}\nURL: ${r.url}\n${r.content}`).join("\n\n");
 }
+
+/**
+ * Reads a web page (business website, Google Maps listing, Instagram or online shop page)
+ * with Tavily Extract. Some sites block reading; then this throws a clear message.
+ */
+export async function readWebPage(url: string): Promise<{ title: string; text: string }> {
+  const key = process.env.TAVILY_API_KEY;
+  if (!key) throw new Error("Reading web links needs TAVILY_API_KEY in .env.local.");
+  const res = await fetch("https://api.tavily.com/extract", {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
+    body: JSON.stringify({ urls: [url], extract_depth: "advanced" }),
+  });
+  if (!res.ok) {
+    console.error("Tavily extract error", res.status, await res.text().catch(() => ""));
+    throw new Error("The web page could not be read right now. Please try again later.");
+  }
+  const data = (await res.json()) as { results?: { url?: string; raw_content?: string; title?: string }[] };
+  const page = data.results?.[0];
+  if (!page?.raw_content?.trim()) {
+    throw new Error("This page could not be read. Some sites (often Instagram or Google Maps) block it; try the business's own website or paste the details in chat.");
+  }
+  return { title: page.title ?? url, text: page.raw_content };
+}

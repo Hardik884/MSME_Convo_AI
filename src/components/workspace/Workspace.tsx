@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { overallCompleteness } from "@/lib/profile";
 import { t } from "@/lib/strings";
-import type { Message, Output, ProblemStatus } from "@/lib/types";
+import { FILE_ACCEPT } from "@/lib/file-types";
+import type { DocumentRow, Message, Output, ProblemStatus } from "@/lib/types";
 import { Button, cn, ErrorText, Progress } from "@/components/ui";
 import { ENTERPRISES_CHANGED } from "@/components/EnterpriseSidebar";
 import { postJSON, useWorkspace } from "./useWorkspace";
@@ -15,9 +16,12 @@ import { ProfilePanel } from "./ProfilePanel";
 import { ProblemsPanel } from "./ProblemsPanel";
 import { OutputsPanel, OutputViewer } from "./OutputsPanel";
 import { ProposalReview } from "./ProposalReview";
+import { DocumentsPanel } from "./DocumentsPanel";
+import { deleteDocument, LinkSheet, openDocument, uploadToStorage } from "@/components/documents";
+import { MarketPriceSheet } from "./MarketPriceSheet";
 import { CreateOutputSheet, OutcomeSheet } from "./ActionSheets";
 
-type Tab = "chat" | "profile" | "problems" | "outputs";
+type Tab = "chat" | "profile" | "problems" | "outputs" | "files";
 
 export type Actions = {
   working: string | null;
@@ -32,6 +36,13 @@ export type Actions = {
   chooseSolution: (solutionId: string, problemId: string) => Promise<void>;
   setProblemStatus: (problemId: string, status: ProblemStatus) => Promise<void>;
   gotoMessage: (messageId: string) => void;
+  pickDocument: () => void;
+  openDocument: (doc: DocumentRow) => void;
+  retryDocument: (doc: DocumentRow) => Promise<void>;
+  deleteDocument: (doc: DocumentRow) => Promise<void>;
+  showFiles: () => void;
+  addLink: () => void;
+  openMarketPrices: () => void;
 };
 
 export function Workspace() {
@@ -44,6 +55,9 @@ export function Workspace() {
   const [outputId, setOutputId] = useState<string | null>(null);
   const [createOutputFor, setCreateOutputFor] = useState<{ solutionId: string | null } | null>(null);
   const [outcomeFor, setOutcomeFor] = useState<{ problemId: string | null; solutionId: string | null } | null>(null);
+  const [linkOpen, setLinkOpen] = useState(false);
+  const [pricesOpen, setPricesOpen] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
   const db = supabaseBrowser();
 
   /** Runs a slow AI action with a status line and error handling. */
@@ -63,6 +77,30 @@ export function Workspace() {
   const appendMessage = (m: Message | null | undefined) => {
     if (m) ws.setMessages((list) => [...list, m]);
   };
+
+  /** Document ingestion: upload to private storage, then the server reads it. */
+  const readDocument = (label: string, body: object) =>
+    run(label, async () => {
+      try {
+        const r = await postJSON<{ message: Message }>(`/api/enterprises/${id}/documents`, body);
+        appendMessage(r.message);
+        await Promise.all([ws.loadProposals(), ws.loadFacts()]);
+      } finally {
+        await ws.loadDocuments();
+      }
+    });
+
+  async function uploadDocument(file: File) {
+    setError("");
+    setWorking(t.readingDocument(file.name));
+    try {
+      const uploaded = await uploadToStorage(id, file);
+      await readDocument(t.readingDocument(file.name), uploaded);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Upload failed.");
+      setWorking(null);
+    }
+  }
 
   const actions: Actions = {
     working,
@@ -128,6 +166,19 @@ export function Workspace() {
         setTimeout(() => el?.classList.remove("ring-2", "ring-accent"), 2000);
       }, 50);
     },
+    pickDocument: () => fileInput.current?.click(),
+    openDocument: (doc) => void openDocument(doc).catch((err) => setError(err.message)),
+    retryDocument: (doc) => readDocument(t.readingDocument(doc.name), { document_id: doc.id }),
+    deleteDocument: (doc) => {
+      if (!confirm(t.confirmDeleteDocument(doc.name))) return Promise.resolve();
+      return run("Deleting…", async () => {
+        await deleteDocument(doc);
+        await Promise.all([ws.loadDocuments(), ws.loadFacts(), ws.loadProposals()]);
+      });
+    },
+    showFiles: () => setTab("files"),
+    addLink: () => setLinkOpen(true),
+    openMarketPrices: () => setPricesOpen(true),
   };
 
   if (ws.notFound) {
@@ -146,7 +197,7 @@ export function Workspace() {
   const openProblems = ws.problems.filter((p) => ["suggested", "open", "investigating", "solving"].includes(p.status)).length;
 
   return (
-    <div className="flex h-dvh min-h-0 flex-1 flex-col">
+    <div className="flex min-h-0 flex-1 flex-col">
       <header className="flex items-center gap-3 border-b border-line px-3 py-2.5 md:px-6">
         <Link href="/enterprises" className="rounded-lg px-2 py-1 text-lg md:hidden" aria-label={t.enterprises}>
           ←
@@ -163,10 +214,10 @@ export function Workspace() {
         </Button>
       </header>
 
-      <nav className="flex border-b border-line lg:hidden" aria-label="Workspace sections">
-        {(["chat", "profile", "problems", "outputs"] as Tab[]).map((k) => (
+      <nav className="flex overflow-x-auto border-b border-line lg:hidden" aria-label="Workspace sections">
+        {(["chat", "profile", "problems", "outputs", "files"] as Tab[]).map((k) => (
           <TabButton key={k} active={tab === k} onClick={() => setTab(k)}>
-            {tabLabel(k, ws.proposals.length, openProblems, ws.outputs.length)}
+            {tabLabel(k, ws.proposals.length, openProblems, ws.outputs.length, ws.documents.length)}
           </TabButton>
         ))}
       </nav>
@@ -188,9 +239,9 @@ export function Workspace() {
           )}
         >
           <nav className="hidden border-b border-line lg:flex" aria-label="Enterprise record">
-            {(["profile", "problems", "outputs"] as const).map((k) => (
+            {(["profile", "problems", "outputs", "files"] as const).map((k) => (
               <TabButton key={k} active={sideTab === k} onClick={() => setTab(k)}>
-                {tabLabel(k, ws.proposals.length, openProblems, ws.outputs.length)}
+                {tabLabel(k, ws.proposals.length, openProblems, ws.outputs.length, ws.documents.length)}
               </TabButton>
             ))}
           </nav>
@@ -202,12 +253,34 @@ export function Workspace() {
             {sideTab === "profile" && <ProfilePanel ws={ws} actions={actions} />}
             {sideTab === "problems" && <ProblemsPanel ws={ws} actions={actions} />}
             {sideTab === "outputs" && <OutputsPanel ws={ws} actions={actions} />}
+            {sideTab === "files" && <DocumentsPanel ws={ws} actions={actions} />}
           </div>
         </aside>
       </div>
 
+      <input
+        ref={fileInput}
+        type="file"
+        accept={FILE_ACCEPT}
+        className="hidden"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = "";
+          if (file) void uploadDocument(file);
+        }}
+      />
+      {linkOpen && (
+        <LinkSheet
+          onClose={() => setLinkOpen(false)}
+          onSubmit={async (url, name) => {
+            setLinkOpen(false);
+            await readDocument(t.readingDocument(name || url), { url, name: name || undefined });
+          }}
+        />
+      )}
+      {pricesOpen && <MarketPriceSheet ws={ws} onClose={() => setPricesOpen(false)} />}
       <ProposalReview ws={ws} open={proposalsOpen} onClose={() => setProposalsOpen(false)} />
-      <OutputViewer output={ws.outputs.find((o) => o.id === outputId) ?? null} onClose={() => setOutputId(null)} />
+      <OutputViewer ws={ws} output={ws.outputs.find((o) => o.id === outputId) ?? null} onClose={() => setOutputId(null)} />
       {createOutputFor && (
         <CreateOutputSheet
           ws={ws}
@@ -232,11 +305,13 @@ export function Workspace() {
   );
 }
 
-function tabLabel(k: Tab, proposals: number, problems: number, outputs: number): string {
+function tabLabel(k: Tab, proposals: number, problems: number, outputs: number, files: number): string {
+  const withCount = (label: string, n: number) => (n ? `${label} (${n})` : label);
   if (k === "chat") return t.chat;
-  if (k === "profile") return proposals ? `${t.profile} (${proposals})` : t.profile;
-  if (k === "problems") return problems ? `${t.problems} (${problems})` : t.problems;
-  return outputs ? `${t.outputs} (${outputs})` : t.outputs;
+  if (k === "profile") return withCount(t.profile, proposals);
+  if (k === "problems") return withCount(t.problems, problems);
+  if (k === "outputs") return withCount(t.outputs, outputs);
+  return withCount(t.files, files);
 }
 
 function TabButton({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
@@ -245,7 +320,7 @@ function TabButton({ active, onClick, children }: { active: boolean; onClick: ()
       type="button"
       onClick={onClick}
       className={cn(
-        "flex-1 border-b-2 px-2 py-2.5 text-sm font-medium",
+        "flex-1 whitespace-nowrap border-b-2 px-2 py-2.5 text-sm font-medium",
         active ? "border-accent text-fg" : "border-transparent text-muted hover:text-fg",
       )}
     >

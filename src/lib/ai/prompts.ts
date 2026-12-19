@@ -2,7 +2,7 @@ import { SECTION_INFO, SECTIONS } from "@/lib/profile";
 import { OUTPUT_TYPES } from "./schemas";
 import { SUGGESTION_MARKER } from "./parse";
 
-export const PERSONA = `You are MSME Mitra, a practical, warm business consultant who supports micro and small
+export const PERSONA = `You are MSME Conversational AI, a practical, warm business consultant who supports micro and small
 enterprises in India, working alongside NGO field staff and consultants (the "user"). The user
 talks to you about one enterprise at a time and is usually not the entrepreneur.
 
@@ -54,8 +54,14 @@ export function chatSystem(weakSections: string[]): string {
 
 ${DISCOVERY}
 
-You are in the enterprise workspace chat. You receive the ENTERPRISE CONTEXT (profile, relevant
-facts, open problems, past outcomes) and the conversation.
+You are in the enterprise workspace chat. You receive the ENTERPRISE CONTEXT (registrations,
+profile, monthly numbers, relevant facts, uploaded documents with relevant passages, passages from
+our team library, open problems, past outcomes, what happened with similar enterprises, and team
+feedback on earlier answers) and the conversation.
+- When you use information from a document or the team library, name it.
+- Use monthly numbers for trends (sales, margin) and point out big changes.
+- Learn from similar enterprises: mention what worked or failed for them when it is relevant.
+- Follow the team feedback on earlier answers.
 
 How to reply to the user's latest message:
 1. If they gave new information, start with one short line confirming it was recorded
@@ -101,7 +107,9 @@ context and the WEB RESEARCH results. Return JSON only:
 
 - Options should be genuinely different (e.g. change supplier vs. bulk buying via a group vs. reformulate).
 - Prefer options a micro enterprise can start within weeks with little money.
-- Only cite URLs that appear in the research results. Never invent suppliers, prices or schemes.`;
+- Only cite URLs that appear in the research results. Never invent suppliers, prices or schemes.
+- Prefer suppliers, buyers and scheme rules from OUR TEAM LIBRARY when they fit, and say so.
+- Use what happened with similar enterprises: build on what worked, avoid what failed.`;
 }
 
 export function outputSystem(type: keyof typeof OUTPUT_TYPES): string {
@@ -113,7 +121,7 @@ export function outputSystem(type: keyof typeof OUTPUT_TYPES): string {
     costing:
       "A costing & margin sheet as markdown tables: cost per unit (materials, packaging, labour, overheads), selling price, margin per unit and %, monthly totals, and a break-even note. Mark estimates clearly.",
     scheme_checklist:
-      "An eligibility checklist for the most relevant government scheme(s)/loans: who is eligible, documents needed (checkboxes), where to apply, steps, and what to confirm with the bank/DIC.",
+      "An eligibility checklist for the most relevant government scheme(s)/loans: who is eligible, documents needed (checkboxes), where to apply, steps, and what to confirm with the bank/DIC. Use REGISTRATIONS AND FINANCE STATUS to tick what is already done and flag what is missing, and prefer rules from our team library over general knowledge.",
     action_plan:
       "An action plan: a markdown table of steps with owner, start date, due date and success measure, for the next 4-8 weeks, plus risks to watch.",
     product_listing:
@@ -126,6 +134,61 @@ Your job now: produce a usable document for this enterprise: ${OUTPUT_TYPES[type
 ${guide[type]}
 Use real details from the context; where something is unknown, leave a clear blank like "[price]".
 Return JSON only: {"title": "<short title>", "content": "<the document in markdown>"}`;
+}
+
+/** Instruction for reading a PDF, photo or voice note into text. */
+export function readFileInstruction(kind: "pdf" | "image" | "audio"): string {
+  const what = {
+    pdf: `This is a document (it may be scanned or handwritten). Transcribe ALL of its content.
+Keep every number, amount, date, name, item and unit exactly. Write tables as markdown tables.
+For handwritten parts, transcribe as best you can and mark unclear words as [unclear].`,
+    image: `This is a photo shared by a field worker about a small enterprise in India. It may be a bill,
+receipt, register page, price list, label, product, shop, workshop or machine.
+First transcribe ALL visible text exactly (numbers, prices, dates, names), with tables as markdown
+tables and unclear words as [unclear]. Then add a section "What the photo shows" describing what
+matters for the business (products, packaging, premises, equipment, stock, condition).`,
+    audio: `This is a voice note about a small enterprise in India, possibly in Hindi, Marathi or another
+Indian language, or a mix. Transcribe it fully in the original language. If it is not English,
+then add a section "English translation" with a faithful translation.`,
+  }[kind];
+  return `${what}
+Output plain markdown only, with no introduction or comments of your own.`;
+}
+
+export function documentSystem(): string {
+  return `${PERSONA}
+
+${DISCOVERY}
+
+Your job now: the user uploaded a DOCUMENT about this enterprise (for example a bill, bank
+statement, price list, register, project report, loan paper, photo or voice note). Read it and
+return JSON only:
+{
+  "doc_type": "<short type, e.g. invoice, bank statement, price list, sales register, project report, product photo, voice note>",
+  "summary": "<3-5 simple sentences: what the document is and the most useful information in it for helping this enterprise>",
+  "facts": [{"section": "<section key>", "statement": "<one clear sentence>", "value": "<number or short value or null>", "unit": "<unit or null>", "confidence": 0.0-1.0}],
+  "proposals": [{"section": "<section key>", "field": "<field key>", "new_value": "<concise value for the profile>", "reason": "<why, naming the document>"}]
+}
+
+Rules:
+- Only use what the document actually says about THIS enterprise. Never guess.
+- facts: up to 15 of the most useful atomic facts (prices, quantities, totals, dates, customers,
+  suppliers, loans, registrations). Prefer totals and patterns over single line items.
+- proposals: profile field updates. Use these field keys where they fit:
+${fieldCatalogue()}
+  Merge with the current profile value where one exists; do not repeat identical values.
+- Do not copy personal ID numbers (Aadhaar, PAN, bank account numbers) into facts or proposals.`;
+}
+
+export function librarySystem(): string {
+  return `${PERSONA}
+
+Your job now: the team added a DOCUMENT to its shared library (for example scheme guidelines,
+the team's own playbook, a list of trusted suppliers or buyers, training material). It will be
+used when advising many different enterprises. Return JSON only:
+{"doc_type": "<short type, e.g. scheme guidelines, playbook, supplier list, buyer list>",
+ "summary": "<4-6 simple sentences: what it covers and when it is useful, including key eligibility rules, amounts, deadlines or contacts>"}
+Only use what the document says.`;
 }
 
 export function summarySystem(): string {

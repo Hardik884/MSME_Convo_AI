@@ -39,47 +39,9 @@ export async function extractAndSave(
     ],
   });
 
-  // Facts, with embeddings for later retrieval.
-  if (result.facts.length) {
-    const vectors = await embed(result.facts.map((f) => f.statement));
-    await db.from("facts").insert(
-      result.facts.map((f, i) => ({
-        enterprise_id: args.enterpriseId,
-        section: f.section,
-        statement: f.statement,
-        value: f.value,
-        unit: f.unit,
-        confidence: f.confidence,
-        source_message_id: args.messageId,
-        embedding: vectors?.[i] ? JSON.stringify(vectors[i]) : null,
-      })),
-    );
-  }
-
-  const proposals = cleanProposals(result.proposals, args.profile);
-  if (proposals.length) {
-    // A newer proposal for the same field replaces an older pending one.
-    for (const p of proposals) {
-      await db
-        .from("profile_proposals")
-        .delete()
-        .eq("enterprise_id", args.enterpriseId)
-        .eq("status", "pending")
-        .eq("section", p.section)
-        .eq("field", p.field);
-    }
-    await db.from("profile_proposals").insert(
-      proposals.map((p) => ({
-        enterprise_id: args.enterpriseId,
-        section: p.section,
-        field: p.field,
-        old_value: args.profile[p.section].fields[p.field] ?? null,
-        new_value: p.new_value,
-        reason: p.reason || null,
-        source_message_id: args.messageId,
-      })),
-    );
-  }
+  const source = { source_message_id: args.messageId };
+  await saveFacts(db, args.enterpriseId, result.facts, source);
+  const proposalCount = await saveProposals(db, args.enterpriseId, result.proposals, args.profile, source);
 
   let outcomeRecorded = false;
   if (result.outcome && args.allowOutcome !== false) {
@@ -95,7 +57,62 @@ export async function extractAndSave(
     outcomeRecorded = true;
   }
 
-  return { factCount: result.facts.length, proposalCount: proposals.length, outcomeRecorded };
+  return { factCount: result.facts.length, proposalCount, outcomeRecorded };
+}
+
+/** Where a fact or proposal came from: a chat message or an uploaded document. */
+type Source = { source_message_id?: string; source_document_id?: string };
+
+/** Saves facts with embeddings for later retrieval. */
+export async function saveFacts(db: SupabaseClient, enterpriseId: string, facts: Extraction["facts"], source: Source) {
+  if (!facts.length) return;
+  const vectors = await embed(facts.map((f) => f.statement));
+  await db.from("facts").insert(
+    facts.map((f, i) => ({
+      enterprise_id: enterpriseId,
+      section: f.section,
+      statement: f.statement,
+      value: f.value,
+      unit: f.unit,
+      confidence: f.confidence,
+      ...source,
+      embedding: vectors?.[i] ? JSON.stringify(vectors[i]) : null,
+    })),
+  );
+}
+
+/** Saves profile proposals for the user's review; returns how many were saved. */
+export async function saveProposals(
+  db: SupabaseClient,
+  enterpriseId: string,
+  list: Extraction["proposals"],
+  profile: Profile,
+  source: Source,
+): Promise<number> {
+  const proposals = cleanProposals(list, profile);
+  if (!proposals.length) return 0;
+  // A newer proposal for the same field replaces an older pending one.
+  for (const p of proposals) {
+    await db
+      .from("profile_proposals")
+      .delete()
+      .eq("enterprise_id", enterpriseId)
+      .eq("status", "pending")
+      .eq("section", p.section)
+      .eq("field", p.field);
+  }
+  await db.from("profile_proposals").insert(
+    proposals.map((p) => ({
+      enterprise_id: enterpriseId,
+      section: p.section,
+      field: p.field,
+      old_value: profile[p.section].fields[p.field] ?? null,
+      new_value: p.new_value,
+      reason: p.reason || null,
+      ...source,
+    })),
+  );
+  return proposals.length;
 }
 
 export function cleanProposals(list: Extraction["proposals"], profile: Profile) {

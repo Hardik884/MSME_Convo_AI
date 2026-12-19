@@ -10,6 +10,7 @@ export type Enterprise = {
   description: string | null;
   status: string;
   profile: unknown;
+  registrations: unknown;
   last_activity_at: string;
   created_at: string;
 };
@@ -18,10 +19,11 @@ export type Suggestion = { label: string; prompt: string };
 
 export type MessageMeta = {
   suggestions?: Suggestion[];
-  kind?: "chat" | "problems" | "solutions" | "output" | "outcome" | "summary" | "error";
+  kind?: "chat" | "problems" | "solutions" | "output" | "outcome" | "summary" | "document" | "error";
   problem_ids?: string[];
   output_id?: string;
   problem_id?: string;
+  document_id?: string;
 };
 
 export type Message = {
@@ -94,6 +96,7 @@ export type Output = {
   type: string;
   title: string;
   content: string;
+  edited: boolean;
   created_at: string;
 };
 
@@ -106,6 +109,48 @@ export type Outcome = {
   result: "worked" | "partly" | "failed" | "unknown";
   learnings: string | null;
   created_at: string;
+};
+
+export type DocumentRow = {
+  id: string;
+  org_id: string;
+  /** null for team library documents */
+  enterprise_id: string | null;
+  category: string | null;
+  name: string;
+  mime_type: string;
+  size_bytes: number;
+  storage_path: string | null;
+  source_url: string | null;
+  status: "processing" | "ready" | "failed";
+  doc_type: string | null;
+  summary: string | null;
+  error: string | null;
+  chunk_count: number;
+  created_at: string;
+};
+
+export type MonthlyNumbers = {
+  id: string;
+  enterprise_id: string;
+  /** first day of the month, YYYY-MM-01 */
+  month: string;
+  sales: number | null;
+  material_cost: number | null;
+  other_costs: number | null;
+  units_made: number | null;
+  units_sold: number | null;
+  loan_repayment: number | null;
+  notes: string | null;
+};
+
+export type Feedback = {
+  id: string;
+  message_id: string | null;
+  output_id: string | null;
+  rating: 1 | -1;
+  comment: string | null;
+  created_by: string;
 };
 
 /** sessionStorage key for the description a new enterprise was created with. */

@@ -1,4 +1,4 @@
--- MSME Mitra – initial schema
+-- MSME Conversational AI – initial schema
 -- Run in Supabase: SQL Editor → paste this whole file → Run.
 
 create extension if not exists vector;

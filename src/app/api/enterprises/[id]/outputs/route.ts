@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { errorResponse, HttpError, requireUser } from "@/lib/supabase/server";
-import { buildContext, touchEnterprise } from "@/lib/ai/memory";
+import { buildContext, goodExamples, touchEnterprise } from "@/lib/ai/memory";
 import { generateJSON } from "@/lib/ai/provider";
 import { outputSystem } from "@/lib/ai/prompts";
 import { OUTPUT_TYPES, OutputSchema } from "@/lib/ai/schemas";
@@ -33,6 +33,9 @@ export async function POST(req: Request, ctx: RouteContext<"/api/enterprises/[id
       historyLimit: 6,
       factLimit: 15,
     });
+    // Outputs the team liked or corrected before are the quality bar to match.
+    const examples = await goodExamples(db, type);
+
     const out = await generateJSON(OutputSchema, {
       system: outputSystem(type),
       messages: [
@@ -40,7 +43,9 @@ export async function POST(req: Request, ctx: RouteContext<"/api/enterprises/[id
           role: "user",
           content: `${context.text}${solutionText}\n\nRECENT CONVERSATION\n${context.history
             .map((h) => `${h.role}: ${h.content}`)
-            .join("\n")}\n\n${instructions ? `USER INSTRUCTIONS: ${instructions}\n\n` : ""}Return the JSON.`,
+            .join("\n")}\n\n${
+            examples ? `GOOD EXAMPLES FROM OUR TEAM (match their quality and style; use this enterprise's own details)\n${examples}\n\n` : ""
+          }${instructions ? `USER INSTRUCTIONS: ${instructions}\n\n` : ""}Return the JSON.`,
         },
       ],
       temperature: 0.4,

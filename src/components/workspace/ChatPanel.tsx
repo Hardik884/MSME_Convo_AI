@@ -9,6 +9,7 @@ import { ENTERPRISES_CHANGED } from "@/components/EnterpriseSidebar";
 import type { WorkspaceData } from "./useWorkspace";
 import { ProblemCard, SolutionList } from "./ProblemsPanel";
 import type { Actions } from "./Workspace";
+import { FeedbackButtons } from "./FeedbackButtons";
 
 type StreamEvent =
   | { type: "user"; message: Message }
@@ -127,9 +128,15 @@ export function ChatPanel({ ws, actions }: { ws: WorkspaceData; actions: Actions
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex-1 overflow-y-auto px-3 py-4 md:px-6">
         <div className="mx-auto flex max-w-2xl flex-col gap-3">
+          {ws.loading && (
+            <span className="inline-flex items-center gap-2 text-sm text-muted">
+              <Spinner /> {t.loadingWorkspace}
+            </span>
+          )}
           {ws.messages.length === 0 && !pendingUser && !ws.loading && (
             <p className="py-8 text-center text-sm text-muted">
               Start by telling the AI what you know about this enterprise — costs, products, customers, problems.
+              You can also attach documents, photos of bills or voice notes with 📎.
             </p>
           )}
           {ws.messages.map((m) => (
@@ -211,6 +218,9 @@ export function ChatPanel({ ws, actions }: { ws: WorkspaceData; actions: Actions
               {menuOpen && (
                 <div className="absolute bottom-10 left-0 z-20 flex w-56 flex-col rounded-xl border border-line bg-surface p-1 shadow-lg">
                   {[
+                    [t.uploadDocument, () => actions.pickDocument()],
+                    [t.addLink, () => actions.addLink()],
+                    [t.marketPrices, () => actions.openMarketPrices()],
                     [t.findProblems, () => actions.findProblems(false)],
                     [t.makeOutput, () => actions.openCreateOutput(null)],
                     [t.recordOutcome, () => actions.openOutcome(null, null)],
@@ -230,6 +240,17 @@ export function ChatPanel({ ws, actions }: { ws: WorkspaceData; actions: Actions
                   ))}
                 </div>
               )}
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                aria-label={t.uploadDocument}
+                title={t.uploadDocument}
+                onClick={actions.pickDocument}
+                disabled={!!actions.working}
+              >
+                📎
+              </Button>
               <MicButton onText={(txt) => setInput((v) => (v ? v + " " : "") + txt)} />
             </div>
             <Button type="submit" size="sm" disabled={busy || !input.trim()} aria-label={t.send}>
@@ -268,6 +289,7 @@ function MessageBubble({
   const output = meta.output_id ? ws.outputs.find((o) => o.id === meta.output_id) : undefined;
   const problems = meta.problem_ids?.length ? ws.problems.filter((p) => meta.problem_ids!.includes(p.id)) : [];
   const solutionProblem = meta.kind === "solutions" ? ws.problems.find((p) => p.id === meta.problem_id) : undefined;
+  const document = meta.document_id ? ws.documents.find((d) => d.id === meta.document_id) : undefined;
 
   return (
     <div id={`msg-${m.id}`} className="flex max-w-full flex-col gap-2 text-[15px]">
@@ -285,15 +307,19 @@ function MessageBubble({
           📄 {output.title}
         </Button>
       )}
-      {meta.kind === "chat" && m.content.length > 400 && (
-        <button
-          type="button"
-          className="self-start text-xs text-muted underline"
-          onClick={() => actions.saveAsOutput(m.content)}
-        >
-          Save as output
-        </button>
+      {document && (
+        <Button variant="secondary" size="sm" className="self-start" onClick={actions.showFiles}>
+          📄 {document.name}
+        </Button>
       )}
+      <div className="flex items-center gap-3">
+        <FeedbackButtons ws={ws} messageId={m.id} />
+        {meta.kind === "chat" && m.content.length > 400 && (
+          <button type="button" className="text-xs text-muted underline" onClick={() => actions.saveAsOutput(m.content)}>
+            Save as output
+          </button>
+        )}
+      </div>
       {showSuggestions && meta.suggestions && meta.suggestions.length > 0 && (
         <div className="flex flex-wrap gap-2">
           {meta.suggestions.map((s) => (

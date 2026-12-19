@@ -1,4 +1,4 @@
-# MSME Mitra
+# MSME Conversational AI
 
 A conversational AI workspace for consultants and NGO field staff who support micro and small
 enterprises (MSMEs) in India. You talk about an enterprise in a chat; the AI builds a structured
@@ -9,7 +9,15 @@ documents, and learns from outcomes. It runs entirely on free tiers.
 
 | Capability | How the user experiences it |
 |---|---|
-| Information capture | Type (or speak, English/Hindi) notes into the chat |
+| Information capture | Type (or speak, English/Hindi) notes into the chat, or attach documents with 📎 |
+| Team library | Shared documents for the whole team (scheme guidelines, your playbook, trusted suppliers and buyers). Relevant passages are used for every enterprise |
+| Web links | Add the business's website, Google Maps listing, Instagram or shop page; the AI reads it |
+| Monthly numbers | Sales, costs and units per month; the AI sees profit, margin and trends |
+| Registrations checklist | Udyam, GST, FSSAI, bank account, loans… as yes / no / applied (never ID numbers) |
+| Market prices | "Check mandi price" shows today's wholesale prices (Agmarknet) and can save them to the record |
+| Feedback | 👍 / 👎 on answers and documents. Notes on what was wrong go into later briefings; liked or corrected documents become examples |
+| Learning across enterprises | Results from similar enterprises (same sector or place) in your organisation are shown to the AI |
+| Document reading | Upload PDFs (even scanned), photos of bills or registers, Word, Excel, PowerPoint, text or voice notes. The AI reads them, summarises them, adds facts, proposes profile updates, and uses the relevant passages in later answers |
 | Enterprise memory | AI remembers facts and the profile; relevant facts are retrieved for every reply |
 | Dynamic investigation | AI asks 1–2 follow-up questions aimed at the weakest profile sections |
 | Problem identification | Every 3 messages (or "Find problems") the AI proposes problems with evidence, severity and priority |
@@ -28,9 +36,11 @@ Aspirations, Constraints & opportunities**.
 |---|---|---|
 | Web app | Next.js on **Vercel** (Hobby) | Hobby is for non-commercial use. For paid client work use Vercel Pro or Cloudflare |
 | Database, login, memory | **Supabase** (Postgres, Auth, pgvector) | 500 MB. Pauses after 7 days without use; restore from the dashboard |
+| Uploaded files | **Supabase Storage** (private bucket) | 1 GB. Files up to 15 MB each |
 | AI model | **Google Gemini API** (free tier) | Google may use free-tier data to improve its models. Don't enter personal IDs or bank details |
 | Backup AI | **Groq** (Llama) | Set `AI_PROVIDER=groq` |
-| Web research | **Tavily** | ~1,000 searches/month. Results are cached for 7 days |
+| Web research, web links | **Tavily** | ~1,000 credits/month. Search results are cached for 7 days |
+| Market prices | **data.gov.in** (Agmarknet) | Free API key. Prices cached for a day |
 
 ---
 
@@ -42,11 +52,19 @@ Aspirations, Constraints & opportunities**.
 2. **Gemini key**: go to https://aistudio.google.com, choose *Get API key*, then *Create API key*.
 3. **Tavily key** (optional, for web research): go to https://app.tavily.com and copy your API key.
 4. **Groq key** (optional backup): go to https://console.groq.com, then *API Keys*.
+5. **data.gov.in key** (optional, for mandi prices): sign up at https://data.gov.in, then
+   *My Account* → copy your API key.
 
 ### 2. Create the database
 1. In Supabase, open **SQL Editor** and choose **New query**.
 2. Open `supabase/migrations/20261218000000_init.sql` from this project, copy all of it,
    paste it in, and click **Run**. You should see "Success".
+3. Choose **New query** again and do the same with
+   `supabase/migrations/20261218010000_demo_data.sql` (adds the "demo enterprises" button's data).
+4. Do the same once more with `supabase/migrations/20261219000000_documents.sql`
+   (document uploads, team library, web links: tables, search, and the private `documents` storage bucket).
+5. And finally `supabase/migrations/20261219010000_learning_and_numbers.sql`
+   (registrations checklist, monthly numbers, feedback, learning across enterprises).
 
 ### 3. Configure sign-in
 In Supabase, go to **Authentication → URL Configuration**:
@@ -75,14 +93,21 @@ npm run dev
 ```
 
 Open http://localhost:3000, enter your email, and click the link in the email.
+To explore quickly, click **Add 3 demo enterprises** (Sunita Herbal, Handloom Unit, Shakti Foods).
+You can also find it later under **⚙︎** in the enterprise list.
 
 ### 5. Deploy to Vercel (free)
 1. Push this project to GitHub.
 2. At https://vercel.com, choose **Add New → Project**, import the repository, and keep the defaults.
 3. Under **Environment Variables**, add the same values as in `.env.local`.
-4. Click **Deploy**. When it finishes, copy your URL (e.g. `https://msme-mitra.vercel.app`).
+4. Click **Deploy**. When it finishes, copy your URL (e.g. `https://msme-conversational-ai.vercel.app`).
 5. Back in Supabase **Authentication → URL Configuration**, set **Site URL** to that URL and add
-   `https://msme-mitra.vercel.app/auth/callback` to **Redirect URLs**.
+   `https://msme-conversational-ai.vercel.app/auth/callback` to **Redirect URLs**.
+
+### 6. Install on phones
+Open the app's URL in **Chrome on Android**. Tap **Install app** at the top of the enterprise list,
+or use Chrome's menu, then **Add to Home screen**. It opens full-screen like a normal app.
+On iPhone, open it in Safari, tap **Share**, then **Add to Home Screen**.
 
 ## Working as a team
 Each person who signs up gets their own organisation. To share enterprises, one person opens
@@ -110,16 +135,22 @@ npm run build      # production build
 Project layout:
 
 ```
-supabase/migrations/      database schema + RLS policies
+supabase/migrations/      database schema + RLS policies, demo data
 src/proxy.ts              session refresh + redirect to /login
 src/lib/profile.ts        six discovery sections, fields, completeness
 src/lib/ai/provider.ts    Gemini / Groq / embeddings (only place that calls an LLM)
 src/lib/ai/prompts.ts     all prompts
 src/lib/ai/extract.ts     facts + profile proposals + outcomes from a message
-src/lib/ai/memory.ts      builds the context the AI sees (profile, relevant facts, problems…)
+src/lib/ai/memory.ts      builds the context the AI sees (profile, relevant facts, documents, problems…)
+src/lib/ai/ingest.ts      reads an uploaded document or web page: text → passages → summary, facts, proposals
+src/lib/numbers.ts        monthly numbers: profit, margin, trends for the AI
+src/lib/registrations.ts  registrations checklist
+src/lib/market.ts         mandi prices from data.gov.in
+src/lib/doc-text.ts       reads Word / Excel / PowerPoint files; splits text into passages
 src/lib/research.ts       Tavily web search with caching
-src/app/api/...           chat (streaming), problems, solutions, outputs, outcomes, summary
-src/components/workspace  chat, profile, problems, outputs UI
+src/app/manifest.ts       installable app (PWA) settings
+src/app/api/...           chat (streaming), documents, problems, solutions, outputs, outcomes, summary
+src/components/workspace  chat, profile, problems, outputs, files UI
 src/lib/strings.ts        all UI text (for Hindi/Marathi later)
 ```
 
@@ -128,5 +159,15 @@ src/lib/strings.ts        all UI text (for Hindi/Marathi later)
   minute. Wait a minute, or set `AI_PROVIDER=groq`.
 - **Sign-in link doesn't work**: check the Redirect URLs in Supabase (step 3), and open the link
   on the same device and browser.
+- **"Add demo enterprises" shows an error**: run the second SQL file (setup step 2.3).
+- **Uploading a document shows "Bucket not found"** or a permission error: run the third SQL file
+  (setup step 2.4).
+- **Monthly numbers, registrations or 👍/👎 don't save**: run the fourth SQL file (setup step 2.5).
+- **"Market prices need DATA_GOV_API_KEY"**: add the free key from data.gov.in (setup step 1.5).
+- **A web link says "could not be read"**: Instagram and Google Maps often block reading. Use the
+  business's own website, or copy the details (reviews, prices) into the chat.
+- **"Reading PDFs, photos and voice notes needs GEMINI_API_KEY"**: these are read by Gemini even
+  when chat uses Groq. Word, Excel, PowerPoint and text files work without it.
+- **An old `.doc` or `.xls` file is refused**: open it and save it as `.docx`, `.xlsx` or PDF.
 - **Nothing loads after a week of no use**: Supabase paused the free project. Open the
   Supabase dashboard and click *Restore*.

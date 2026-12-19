@@ -180,6 +180,34 @@ export async function* streamText(o: GenerateOptions): AsyncGenerator<string> {
   }
 }
 
+/**
+ * Reads a file the way a person would: PDF (including scanned pages), photo, or audio.
+ * Uses Gemini (free tier) even when chat runs on Groq, because Groq cannot read files.
+ */
+export async function readFile(file: { data: Uint8Array; mimeType: string }, instruction: string): Promise<string> {
+  if (!process.env.GEMINI_API_KEY) {
+    throw new AIError("Reading PDFs, photos and voice notes needs GEMINI_API_KEY in .env.local.", 500);
+  }
+  const fileModel = provider() === "gemini" ? model() : "gemini-2.5-flash";
+  const res = await call(`${GEMINI}/models/${fileModel}:generateContent`, {
+    method: "POST",
+    headers: geminiHeaders(),
+    body: JSON.stringify({
+      contents: [
+        {
+          role: "user",
+          parts: [
+            { inline_data: { mime_type: file.mimeType, data: Buffer.from(file.data).toString("base64") } },
+            { text: instruction },
+          ],
+        },
+      ],
+      generationConfig: { temperature: 0.1 },
+    }),
+  });
+  return geminiText(await res.json());
+}
+
 export const EMBED_DIM = 768;
 
 /**

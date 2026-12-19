@@ -1,7 +1,7 @@
 // All user-facing text in one place, so Hindi/Marathi can be added later.
 
 export const t = {
-  appName: "MSME Mitra",
+  appName: "MSME Conversational AI",
   tagline: "AI workspace for supporting micro and small enterprises",
 
   // Login
@@ -48,6 +48,22 @@ export const t = {
   profile: "Profile",
   problems: "Problems",
   outputs: "Outputs",
+  files: "Files",
+  uploadDocument: "Upload document",
+  uploadHelp:
+    "Add bills, registers, price lists, bank statements, project reports, photos or voice notes. The AI reads them and uses them in its advice. PDF, photo, Word, Excel, PowerPoint, text or audio, up to 15 MB.",
+  uploadPrivacy: "Avoid uploading Aadhaar, PAN or bank account details unless they are really needed.",
+  readingDocument: (name: string) => `Reading ${name}…`,
+  fileUnsupported: "This file type is not supported. Save it as PDF, Word (.docx) or Excel (.xlsx).",
+  fileTooLarge: "This file is larger than 15 MB. Please upload a smaller file or split it.",
+  noDocuments: "No documents yet.",
+  documentFailed: "Could not read",
+  documentReading: "Reading…",
+  openFile: "Open",
+  tryAgain: "Try again",
+  delete: "Delete",
+  confirmDeleteDocument: (name: string) =>
+    `Delete "${name}"? The facts and pending profile updates that came from it will also be removed.`,
   findProblems: "Find problems",
   summary: "Enterprise summary",
   proposalsPending: (n: number) => `${n} profile update${n === 1 ? "" : "s"} proposed`,
@@ -77,6 +93,66 @@ export const t = {
   joinOrg: "Join a colleague's organisation",
   joinCode: "Join code",
   join: "Join",
+  demoData: "Try it with sample data",
+  addDemo: "Add 3 demo enterprises",
+  offlineBanner: "You are offline. You can read what is loaded; sending needs a connection.",
+  installApp: "Install app",
+  loadingWorkspace: "Loading enterprise…",
+  // Web links
+  addLink: "Add web link",
+  linkHelp:
+    "The business's website, Google Maps listing, Instagram page or online shop. The AI reads the page (reviews, prices, products). Some sites block reading.",
+  linkUrl: "Link (https://…)",
+  linkName: "Name (optional)",
+  readLink: "Read this page",
+
+  // Team library
+  library: "Team library",
+  libraryHelp:
+    "Documents for the whole team, used when advising every enterprise: scheme guidelines, our playbooks, trusted suppliers and buyers, training material.",
+  libraryCategory: "What is it?",
+  libraryCategories: {
+    scheme: "Scheme guidelines",
+    playbook: "Our playbook / method",
+    suppliers: "Trusted suppliers",
+    buyers: "Buyers / markets",
+    other: "Other",
+  } as Record<string, string>,
+
+  // Registrations checklist
+  registrations: "Registrations & finance",
+  registrationsHelp: "Record only yes / no. Never enter Aadhaar, PAN, GST or account numbers.",
+  notePlaceholder: "Note (optional)",
+
+  // Monthly numbers
+  monthlyNumbers: "Monthly numbers",
+  monthlyHelp: "Sales and costs each month let the AI spot trends. Rough numbers are fine.",
+  addMonth: "Add or update a month",
+  month: "Month",
+  profit: "Profit",
+  margin: "Margin",
+  sales: "Sales",
+  noNumbers: "No months recorded yet.",
+
+  // Feedback on answers
+  helpful: "Helpful",
+  notHelpful: "Not helpful",
+  feedbackPrompt: "What was wrong or missing? The AI will use this note to do better next time. (optional)",
+  editOutput: "Edit",
+  editedNote: "Your edits are saved and used as a good example for future documents.",
+
+  // Market prices
+  marketPrices: "Check mandi price",
+  commodity: "Commodity",
+  commodityPlaceholder: "e.g. Onion, Turmeric, Wheat, Tomato",
+  state: "State (optional)",
+  checkPrices: "Check prices",
+  perQuintal: "₹ per quintal (100 kg)",
+  saveToRecord: "Save to record",
+  savedToRecord: "Saved to the enterprise record.",
+  pricesWider: "No prices from that state today, so these are from across India.",
+  noPrices: "No recent prices found. Check the spelling (use the common English name).",
+
   yourJoinCode: "Your organisation's join code (share with colleagues)",
 };
 

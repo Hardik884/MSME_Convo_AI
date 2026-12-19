@@ -7,6 +7,7 @@ import { t } from "@/lib/strings";
 import { Button, Card, ErrorText, Progress, Textarea } from "@/components/ui";
 import type { WorkspaceData } from "./useWorkspace";
 import type { Actions } from "./Workspace";
+import { NumbersCard, RegistrationsCard } from "./RecordCards";
 
 /** Saves one field, starting from the latest profile in the database. */
 export async function saveProfileField(ws: WorkspaceData, section: SectionKey, field: string, value: string) {
@@ -44,6 +45,8 @@ export function ProfilePanel({ ws, actions }: { ws: WorkspaceData; actions: Acti
           </dl>
         </Card>
       )}
+      <RegistrationsCard ws={ws} />
+      <NumbersCard ws={ws} />
       {SECTIONS.map((key) => (
         <SectionCard key={key} section={key} ws={ws} actions={actions} open={open === key} onToggle={() => setOpen(open === key ? null : key)} />
       ))}

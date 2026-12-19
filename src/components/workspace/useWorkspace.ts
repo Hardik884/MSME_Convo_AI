@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { normalizeProfile, type Profile } from "@/lib/profile";
-import type { Enterprise, Fact, Message, Outcome, Output, Problem, Proposal, Solution } from "@/lib/types";
+import type { DocumentRow, Enterprise, Fact, Feedback, MonthlyNumbers, Message, Outcome, Output, Problem, Proposal, Solution } from "@/lib/types";
 
 export type WorkspaceData = ReturnType<typeof useWorkspace>;
 
@@ -18,6 +18,9 @@ export function useWorkspace(id: string) {
   const [solutions, setSolutions] = useState<Solution[]>([]);
   const [outputs, setOutputs] = useState<Output[]>([]);
   const [outcomes, setOutcomes] = useState<Outcome[]>([]);
+  const [documents, setDocuments] = useState<DocumentRow[]>([]);
+  const [numbers, setNumbers] = useState<MonthlyNumbers[]>([]);
+  const [feedback, setFeedback] = useState<Feedback[]>([]);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
 
@@ -76,10 +79,48 @@ export function useWorkspace(id: string) {
     setOutcomes((data ?? []) as Outcome[]);
   }, [db, id]);
 
+  const loadDocuments = useCallback(async () => {
+    const { data } = await db
+      .from("documents")
+      .select("id, enterprise_id, name, mime_type, size_bytes, storage_path, status, doc_type, summary, error, chunk_count, created_at")
+      .eq("enterprise_id", id)
+      .order("created_at", { ascending: false });
+    setDocuments((data ?? []) as DocumentRow[]);
+  }, [db, id]);
+
+  const loadNumbers = useCallback(async () => {
+    const { data } = await db.from("monthly_numbers").select("*").eq("enterprise_id", id).order("month", { ascending: false });
+    setNumbers((data ?? []) as MonthlyNumbers[]);
+  }, [db, id]);
+
+  /** The signed-in user's own thumbs up / down for this enterprise. */
+  const loadFeedback = useCallback(async () => {
+    const { data: session } = await db.auth.getSession();
+    const me = session.session?.user.id;
+    if (!me) return;
+    const { data } = await db
+      .from("answer_feedback")
+      .select("id, message_id, output_id, rating, comment, created_by")
+      .eq("enterprise_id", id)
+      .eq("created_by", me);
+    setFeedback((data ?? []) as Feedback[]);
+  }, [db, id]);
+
   const reloadAll = useCallback(async () => {
-    await Promise.all([loadEnterprise(), loadMessages(), loadProposals(), loadFacts(), loadProblems(), loadOutputs(), loadOutcomes()]);
+    await Promise.all([
+      loadEnterprise(),
+      loadMessages(),
+      loadProposals(),
+      loadFacts(),
+      loadProblems(),
+      loadOutputs(),
+      loadOutcomes(),
+      loadDocuments(),
+      loadNumbers(),
+      loadFeedback(),
+    ]);
     setLoading(false);
-  }, [loadEnterprise, loadMessages, loadProposals, loadFacts, loadProblems, loadOutputs, loadOutcomes]);
+  }, [loadEnterprise, loadMessages, loadProposals, loadFacts, loadProblems, loadOutputs, loadOutcomes, loadDocuments, loadNumbers, loadFeedback]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- loading data on mount
@@ -99,6 +140,9 @@ export function useWorkspace(id: string) {
     solutions,
     outputs,
     outcomes,
+    documents,
+    numbers,
+    feedback,
     loading,
     notFound,
     loadEnterprise,
@@ -108,6 +152,9 @@ export function useWorkspace(id: string) {
     loadProblems,
     loadOutputs,
     loadOutcomes,
+    loadDocuments,
+    loadNumbers,
+    loadFeedback,
     reloadAll,
   };
 }

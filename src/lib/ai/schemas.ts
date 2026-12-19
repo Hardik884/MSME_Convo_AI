@@ -47,6 +47,19 @@ export const ExtractionSchema = z.object({
 });
 export type Extraction = z.infer<typeof ExtractionSchema>;
 
+export const DocumentReadSchema = z.object({
+  doc_type: str.default("document"),
+  summary: str.default(""),
+  facts: lenientArray(FactSchema).default([]),
+  proposals: lenientArray(ProposalSchema).default([]),
+});
+export type DocumentRead = z.infer<typeof DocumentReadSchema>;
+
+export const LibraryReadSchema = z.object({
+  doc_type: str.default("document"),
+  summary: str.default(""),
+});
+
 export const SuggestionSchema = z.object({
   label: z.string().min(1).max(40),
   prompt: z.string().min(1),
