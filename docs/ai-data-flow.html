@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <title>How our AI works</title>
-<meta name="claude:search" content="A single flowchart showing how information moves through the MSME Conversational AI app, from a field worker's note to the enterprise record, the AI and back, with each of the seven features marked where it happens. Below the chart, one line explains each feature. Also called a data-flow diagram or how-it-works chart.">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="claude:search" content="A single flowchart showing how information moves through the MSME Conversational AI app, from a user's note to the enterprise record, the AI and back, with each of the seven features marked where it happens. Below the chart, one line explains each feature. Also called a data-flow diagram or how-it-works chart.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap">
 <style>
@@ -16,7 +16,17 @@ main{max-width:980px;margin:0 auto;padding:clamp(24px,4vw,48px) max(4vw,16px)}
 h1{font-size:clamp(30px,5vw,46px);line-height:1.05;font-weight:800;margin:0 0 10px}
 .intro{color:var(--mute);max-width:64ch;margin:0 0 24px}
 .fig{overflow-x:auto;border-radius:18px;background:var(--panel);padding:14px}
-.fig svg{display:block;width:100%;min-width:640px;height:auto;color:var(--ink)}
+.fig svg{display:block;width:100%;height:auto;color:var(--ink)}
+.fig .wide{min-width:640px}
+.fig .narrow{display:none;max-width:440px;margin:0 auto}
+@media (max-width:640px){
+  .fig{padding:10px 6px;overflow:visible}
+  .fig .wide{display:none}
+  .fig .narrow{display:block}
+  main{padding-bottom:calc(32px + env(safe-area-inset-bottom))}
+  ol.feat li{grid-template-columns:34px minmax(0,1fr);gap:10px}
+  body{font-size:16px}
+}
 figure{margin:0}
 figcaption{color:var(--mute);font-size:15px;margin-top:10px}
 h2{font-size:clamp(22px,3vw,28px);margin:36px 0 12px;line-height:1.15}
@@ -24,26 +34,26 @@ ol.feat{list-style:none;margin:0;padding:0}
 ol.feat li{display:grid;grid-template-columns:40px minmax(0,1fr);gap:14px;padding:12px 0;border-bottom:1px solid var(--line)}
 .b{width:34px;height:34px;border-radius:50%;background:var(--amber);color:#fff;display:grid;place-items:center;font-weight:800}
 ol.feat strong{display:block}
-ol.feat span{color:var(--mute);font-size:16px}
+ol.feat div>span{display:block;color:var(--mute);font-size:16px}
 </style>
 </head>
 <body>
 <main>
   <h1>How our AI works</h1>
-  <p class="intro">Follow the arrows: a field note goes into the enterprise's record, the app turns that record into a briefing for the AI, and what comes back is checked by you and saved. The numbered circles show where each of our seven features happens.</p>
+  <p class="intro">Follow the arrows: a note goes into the enterprise's record, the app turns that record into a briefing for the AI, and what comes back is checked by you and saved. The numbered circles show where each of our seven features happens.</p>
 
   <figure>
     <div class="fig">
-      <svg viewBox="0 0 820 930" role="img" aria-label="Flowchart: a field worker's note or uploaded file is read and saved by the app into the enterprise record, the app prepares a briefing from the record, the AI reads it (with matching team library passages, and web search when finding solutions) and returns follow-up questions, problems, solution options and documents. The field worker reviews them and reports results, which are saved back into the record for next time.">
+      <svg class="wide" viewBox="0 0 820 930" role="img" aria-label="Flowchart: a user's note or uploaded file is read and saved by the app into the enterprise record, the app prepares a briefing from the record, the AI reads it (with matching team library passages, and web search when finding solutions) and returns follow-up questions, problems, solution options and documents. The user reviews them and reports results, which are saved back into the record for next time.">
         <defs>
           <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
           <marker id="arA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--amber)"/></marker>
         </defs>
         <g font-family="Figtree,system-ui,sans-serif" font-size="15" fill="currentColor">
 
-          <!-- A: field worker -->
+          <!-- A: user -->
           <rect x="210" y="20" width="380" height="76" rx="14" fill="var(--amber-soft)" stroke="var(--amber)" stroke-width="2"/>
-          <text x="400" y="50" text-anchor="middle" font-weight="800" font-size="17">Field worker</text>
+          <text x="400" y="50" text-anchor="middle" font-weight="800" font-size="17">User</text>
           <text x="400" y="74" text-anchor="middle">Types or speaks a note, adds a file or link</text>
           <circle cx="210" cy="20" r="16" fill="var(--amber)"/><text x="210" y="25" text-anchor="middle" font-weight="800" fill="#fff">1</text>
           <line x1="400" y1="96" x2="400" y2="130" stroke="currentColor" stroke-width="2" marker-end="url(#ar)"/>
@@ -118,7 +128,7 @@ ol.feat span{color:var(--mute);font-size:16px}
 
           <!-- F: review -->
           <rect x="210" y="680" width="380" height="80" rx="14" fill="var(--amber-soft)" stroke="var(--amber)" stroke-width="2"/>
-          <text x="400" y="710" text-anchor="middle" font-weight="800" font-size="17">Field worker reviews</text>
+          <text x="400" y="710" text-anchor="middle" font-weight="800" font-size="17">User reviews</text>
           <text x="400" y="736" text-anchor="middle">Approves updates, rates answers 👍 👎, edits</text>
           <line x1="400" y1="760" x2="400" y2="792" stroke="currentColor" stroke-width="2" marker-end="url(#ar)"/>
 
@@ -134,29 +144,90 @@ ol.feat span{color:var(--mute);font-size:16px}
           <text x="790" y="908" text-anchor="end" font-weight="600" fill="var(--amber)">Saved to the record, so the next briefing knows more</text>
         </g>
       </svg>
+<svg class="narrow" viewBox="0 0 380 1150" role="img" aria-label="The same flowchart, drawn top to bottom for phones.">
+<defs>
+<marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+<marker id="arA2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--amber)"/></marker>
+</defs>
+<g font-family="Figtree,system-ui,sans-serif" fill="currentColor">
+<rect x="20" y="20" width="340" height="64" rx="14" fill="var(--amber-soft)" stroke="var(--amber)" stroke-width="2"/>
+<text x="190" y="46" text-anchor="middle" font-weight="800" font-size="16">User</text>
+<text x="190" y="68" text-anchor="middle" font-size="13.5">Types or speaks a note, adds a file or link</text>
+<circle cx="20" cy="20" r="14" fill="var(--amber)"/><text x="20" y="25" text-anchor="middle" font-weight="800" font-size="14" fill="#fff">1</text>
+<line x1="190" y1="84" x2="190" y2="104" stroke="currentColor" stroke-width="2" marker-end="url(#ar2)"/>
+<rect x="20" y="108" width="340" height="64" rx="14" fill="var(--bg)" stroke="var(--blue)" stroke-width="2"/>
+<text x="190" y="134" text-anchor="middle" font-weight="800" font-size="16">App saves the note or file</text>
+<text x="190" y="156" text-anchor="middle" font-size="13.5">reads it and picks out key facts</text>
+<line x1="190" y1="172" x2="190" y2="192" stroke="currentColor" stroke-width="2" marker-end="url(#ar2)"/>
+<rect x="20" y="196" width="340" height="120" rx="14" fill="var(--soft)" stroke="var(--blue)" stroke-width="2"/>
+<text x="190" y="222" text-anchor="middle" font-weight="800" font-size="16">Enterprise record</text>
+<text x="190" y="246" text-anchor="middle" font-size="13.5">Profile, registrations</text>
+<text x="190" y="265" text-anchor="middle" font-size="13.5">Facts, monthly numbers</text>
+<text x="190" y="284" text-anchor="middle" font-size="13.5">Documents, web pages</text>
+<text x="190" y="303" text-anchor="middle" font-size="13.5">Problems, past results, feedback</text>
+<circle cx="20" cy="196" r="14" fill="var(--amber)"/><text x="20" y="201" text-anchor="middle" font-weight="800" font-size="14" fill="#fff">2</text>
+<line x1="190" y1="316" x2="190" y2="338" stroke="currentColor" stroke-width="2" marker-end="url(#ar2)"/>
+<rect x="20" y="342" width="340" height="64" rx="14" fill="var(--bg)" stroke="var(--blue)" stroke-width="2"/>
+<text x="190" y="368" text-anchor="middle" font-weight="800" font-size="16">App prepares a briefing</text>
+<text x="190" y="390" text-anchor="middle" font-size="13.5">this enterprise + similar enterprises' results</text>
+<line x1="190" y1="406" x2="190" y2="426" stroke="currentColor" stroke-width="2" marker-end="url(#ar2)"/>
+<rect x="20" y="430" width="340" height="56" rx="14" fill="var(--bg)" stroke="currentColor" stroke-width="1.6" stroke-dasharray="6 5"/>
+<text x="190" y="456" text-anchor="middle" font-weight="800" font-size="16">+ Team library</text>
+<text x="190" y="478" text-anchor="middle" font-size="13.5">matching schemes, playbooks, suppliers</text>
+<line x1="190" y1="486" x2="190" y2="506" stroke="currentColor" stroke-width="2" marker-end="url(#ar2)"/>
+<rect x="20" y="510" width="340" height="56" rx="14" fill="var(--bg)" stroke="currentColor" stroke-width="1.6" stroke-dasharray="6 5"/>
+<text x="190" y="536" text-anchor="middle" font-weight="800" font-size="16">+ Web search</text>
+<text x="190" y="558" text-anchor="middle" font-size="13.5">suppliers, prices, schemes (for solutions)</text>
+<line x1="190" y1="566" x2="190" y2="586" stroke="currentColor" stroke-width="2" marker-end="url(#ar2)"/>
+<rect x="20" y="590" width="340" height="64" rx="14" fill="var(--blue)" stroke="none"/>
+<text x="190" y="616" text-anchor="middle" font-weight="800" font-size="16" fill="#fff">AI (Google Gemini)</text>
+<text x="190" y="638" text-anchor="middle" font-size="13.5" fill="#fff">Reads the briefing and the task</text>
+<line x1="190" y1="654" x2="190" y2="674" stroke="currentColor" stroke-width="2" marker-end="url(#ar2)"/>
+<rect x="20" y="678" width="340" height="58" rx="14" fill="var(--bg)" stroke="currentColor" stroke-width="1.4"/>
+<text x="190" y="704" text-anchor="middle" font-weight="800" font-size="16">Follow-up questions</text>
+<text x="190" y="726" text-anchor="middle" font-size="13.5">Asks about gaps in the profile</text>
+<circle cx="20" cy="678" r="14" fill="var(--amber)"/><text x="20" y="683" text-anchor="middle" font-weight="800" font-size="14" fill="#fff">3</text>
+<rect x="20" y="744" width="340" height="58" rx="14" fill="var(--bg)" stroke="currentColor" stroke-width="1.4"/>
+<text x="190" y="770" text-anchor="middle" font-weight="800" font-size="16">Problems</text>
+<text x="190" y="792" text-anchor="middle" font-size="13.5">Spots problems, shows the facts behind them</text>
+<circle cx="20" cy="744" r="14" fill="var(--amber)"/><text x="20" y="749" text-anchor="middle" font-weight="800" font-size="14" fill="#fff">4</text>
+<rect x="20" y="810" width="340" height="58" rx="14" fill="var(--bg)" stroke="currentColor" stroke-width="1.4"/>
+<text x="190" y="836" text-anchor="middle" font-weight="800" font-size="16">Solution options</text>
+<text x="190" y="858" text-anchor="middle" font-size="13.5">Compares 2–4 options by cost, effort, impact</text>
+<circle cx="20" cy="810" r="14" fill="var(--amber)"/><text x="20" y="815" text-anchor="middle" font-weight="800" font-size="14" fill="#fff">5</text>
+<rect x="20" y="876" width="340" height="58" rx="14" fill="var(--bg)" stroke="currentColor" stroke-width="1.4"/>
+<text x="190" y="902" text-anchor="middle" font-weight="800" font-size="16">Ready documents</text>
+<text x="190" y="924" text-anchor="middle" font-size="13.5">WhatsApp messages, costing sheets, plans</text>
+<circle cx="20" cy="876" r="14" fill="var(--amber)"/><text x="20" y="881" text-anchor="middle" font-weight="800" font-size="14" fill="#fff">6</text>
+<line x1="190" y1="934" x2="190" y2="954" stroke="currentColor" stroke-width="2" marker-end="url(#ar2)"/>
+<rect x="20" y="958" width="340" height="64" rx="14" fill="var(--amber-soft)" stroke="var(--amber)" stroke-width="2"/>
+<text x="190" y="984" text-anchor="middle" font-weight="800" font-size="16">User reviews</text>
+<text x="190" y="1006" text-anchor="middle" font-size="13.5">Approves updates, rates answers 👍 👎, edits</text>
+<line x1="190" y1="1022" x2="190" y2="1042" stroke="currentColor" stroke-width="2" marker-end="url(#ar2)"/>
+<rect x="20" y="1046" width="340" height="64" rx="14" fill="var(--amber-soft)" stroke="var(--amber)" stroke-width="2"/>
+<text x="190" y="1072" text-anchor="middle" font-weight="800" font-size="16">Reports what happened</text>
+<text x="190" y="1094" text-anchor="middle" font-size="13.5">e.g. "switched supplier, saves ₹20 per kg"</text>
+<circle cx="20" cy="1046" r="14" fill="var(--amber)"/><text x="20" y="1051" text-anchor="middle" font-weight="800" font-size="14" fill="#fff">7</text>
+<path d="M360 1078 H372 V256 H364" fill="none" stroke="var(--amber)" stroke-width="2.5" marker-end="url(#arA2)"/>
+<path d="M360 990 H372" fill="none" stroke="var(--amber)" stroke-width="2.5"/>
+<text x="372" y="1136" text-anchor="end" font-weight="600" font-size="13.5" fill="var(--amber)">Saved to the record, so the next briefing knows more</text>
+</g>
+</svg>
     </div>
     <figcaption>Black arrows: one request from note to answer. Dashed: shared sources: the team library (used when a passage matches the question) and web search (used when finding solutions). Amber: what you approve and report is saved for next time.</figcaption>
   </figure>
 
   <h2>How each feature is achieved</h2>
-  <ol class="feat" id="feat"></ol>
+  <ol class="feat">
+    <li><span class="b" aria-hidden="true">1</span><div><strong>Information capture</strong><span>The user types or speaks a note in chat (English or Hindi), uploads a file (a PDF, a photo of a bill or register, a Word or Excel file, a voice note) or adds a web link such as the business&#x27;s website. The AI reads it and picks out key facts automatically. Monthly sales and costs, and a yes/no registrations checklist (Udyam, GST, FSSAI, loans), are filled in on the Profile tab.</span></div></li>
+    <li><span class="b" aria-hidden="true">2</span><div><strong>Enterprise memory</strong><span>Every enterprise has its own record: a profile across six topics, registrations, monthly numbers, facts, documents, problems and past results. The briefing includes the passages from documents and from the team library that match the current question, plus profit and sales trends. The AI remembers nothing itself; the record is the memory.</span></div></li>
+    <li><span class="b" aria-hidden="true">3</span><div><strong>Dynamic investigation</strong><span>The briefing shows which profile topics are still empty, so the AI asks one or two questions about those gaps.</span></div></li>
+    <li><span class="b" aria-hidden="true">4</span><div><strong>Problem identification</strong><span>Every few messages, or on request, the AI looks across the record for problems and lists the facts that point to each one.</span></div></li>
+    <li><span class="b" aria-hidden="true">5</span><div><strong>Solution development</strong><span>For a chosen problem, the app searches the web for suppliers, prices and schemes, checks the team library, and the AI compares 2–4 options by cost, effort and impact.</span></div></li>
+    <li><span class="b" aria-hidden="true">6</span><div><strong>Execution</strong><span>The AI turns a chosen option into a ready document: a WhatsApp message (English and Hindi), costing sheet, scheme checklist or action plan. Documents the team liked or corrected are shown to the AI as examples to match.</span></div></li>
+    <li><span class="b" aria-hidden="true">7</span><div><strong>Outcome and learning</strong><span>When advice is tried, the user reports the result. It is saved with a lesson learned. Later briefings include this enterprise&#x27;s results, results from similar enterprises (same sector or place), and the team&#x27;s 👍/👎 notes on earlier answers.</span></div></li>
+  </ol>
 </main>
 
-<script>
-{
-  const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const features = [
-    ["Information capture", "The field worker types or speaks a note in chat (English or Hindi), uploads a file (a PDF, a photo of a bill or register, a Word or Excel file, a voice note) or adds a web link such as the business's website. The AI reads it and picks out key facts automatically. Monthly sales and costs, and a yes/no registrations checklist (Udyam, GST, FSSAI, loans), are filled in on the Profile tab."],
-    ["Enterprise memory", "Every enterprise has its own record: a profile across six topics, registrations, monthly numbers, facts, documents, problems and past results. The briefing includes the passages from documents and from the team library that match the current question, plus profit and sales trends. The AI remembers nothing itself; the record is the memory."],
-    ["Dynamic investigation", "The briefing shows which profile topics are still empty, so the AI asks one or two questions about those gaps."],
-    ["Problem identification", "Every few messages, or on request, the AI looks across the record for problems and lists the facts that point to each one."],
-    ["Solution development", "For a chosen problem, the app searches the web for suppliers, prices and schemes, checks the team library, and the AI compares 2–4 options by cost, effort and impact."],
-    ["Execution", "The AI turns a chosen option into a ready document: a WhatsApp message (English and Hindi), costing sheet, scheme checklist or action plan. Documents the team liked or corrected are shown to the AI as examples to match."],
-    ["Outcome and learning", "When advice is tried, the field worker reports the result. It is saved with a lesson learned. Later briefings include this enterprise's results, results from similar enterprises (same sector or place), and the team's 👍/👎 notes on earlier answers."]
-  ];
-  document.getElementById('feat').innerHTML = features.map(([t, d], i) =>
-    '<li><span class="b" aria-hidden="true">' + (i + 1) + '</span><div><strong>' + esc(t) + '</strong><span>' + esc(d) + '</span></div></li>').join('');
-}
-</script>
 </body>
 </html>
