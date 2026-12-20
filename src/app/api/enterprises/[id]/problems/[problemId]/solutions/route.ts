@@ -1,4 +1,4 @@
-import { errorResponse, HttpError, requireUser } from "@/lib/supabase/server";
+import { errorResponse, HttpError, serverDb } from "@/lib/supabase/server";
 import { buildContext, touchEnterprise } from "@/lib/ai/memory";
 import { generateJSON } from "@/lib/ai/provider";
 import { solutionsSystem } from "@/lib/ai/prompts";
@@ -10,7 +10,7 @@ import type { Problem } from "@/lib/types";
 export async function POST(_req: Request, ctx: RouteContext<"/api/enterprises/[id]/problems/[problemId]/solutions">) {
   try {
     const { id, problemId } = await ctx.params;
-    const { db } = await requireUser();
+    const db = serverDb();
     const { data: problemRow } = await db.from("problems").select("*").eq("id", problemId).eq("enterprise_id", id).single();
     if (!problemRow) throw new HttpError(404, "Problem not found.");
     const problem = problemRow as Problem;

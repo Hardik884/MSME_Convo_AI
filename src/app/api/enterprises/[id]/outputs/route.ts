@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { errorResponse, HttpError, requireUser } from "@/lib/supabase/server";
+import { errorResponse, HttpError, serverDb } from "@/lib/supabase/server";
 import { buildContext, goodExamples, touchEnterprise } from "@/lib/ai/memory";
 import { generateJSON } from "@/lib/ai/provider";
 import { outputSystem } from "@/lib/ai/prompts";
@@ -15,7 +15,7 @@ const Body = z.object({
 export async function POST(req: Request, ctx: RouteContext<"/api/enterprises/[id]/outputs">) {
   try {
     const { id } = await ctx.params;
-    const { db } = await requireUser();
+    const db = serverDb();
     const parsed = Body.safeParse(await req.json().catch(() => null));
     if (!parsed.success) throw new HttpError(400, "Choose what to create.");
     const { type, solution_id, instructions } = parsed.data;

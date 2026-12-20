@@ -4,13 +4,9 @@ export const t = {
   appName: "MSME Conversational AI",
   tagline: "AI workspace for supporting micro and small enterprises",
 
-  // Login
-  signInTitle: "Sign in",
-  signInHelp: "Enter your email. We'll send you a sign-in link — no password needed.",
-  email: "Email",
-  sendLink: "Send sign-in link",
-  linkSent: "Check your email and open the link on this device.",
-  signOut: "Sign out",
+  settings: "Settings",
+  sharedWorkspaceNote:
+    "There is no sign-in: everyone who opens this app's link shares the same enterprises and library. Only share the link with your team.",
 
   // Enterprise list
   enterprises: "Enterprises",
@@ -90,9 +86,6 @@ export const t = {
   micUnsupported: "Voice input is not supported in this browser.",
   retry: "Retry",
   offline: "You seem to be offline. Your message was not sent.",
-  joinOrg: "Join a colleague's organisation",
-  joinCode: "Join code",
-  join: "Join",
   demoData: "Try it with sample data",
   addDemo: "Add 3 demo enterprises",
   offlineBanner: "You are offline. You can read what is loaded; sending needs a connection.",
@@ -153,7 +146,6 @@ export const t = {
   pricesWider: "No prices from that state today, so these are from across India.",
   noPrices: "No recent prices found. Check the spelling (use the common English name).",
 
-  yourJoinCode: "Your organisation's join code (share with colleagues)",
 };
 
 export const SECTORS = [

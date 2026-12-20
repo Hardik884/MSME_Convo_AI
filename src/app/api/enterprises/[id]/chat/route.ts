@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { errorResponse, HttpError, requireUser } from "@/lib/supabase/server";
+import { errorResponse, HttpError, serverDb } from "@/lib/supabase/server";
 import { buildContext, touchEnterprise } from "@/lib/ai/memory";
 import { extractAndSave, type ExtractionResult } from "@/lib/ai/extract";
 import { streamText } from "@/lib/ai/provider";
@@ -19,7 +19,7 @@ const Body = z.object({ message: z.string().trim().min(1).max(8000) });
 export async function POST(req: Request, ctx: RouteContext<"/api/enterprises/[id]/chat">) {
   try {
     const { id } = await ctx.params;
-    const { db } = await requireUser();
+    const db = serverDb();
     const parsed = Body.safeParse(await req.json().catch(() => null));
     if (!parsed.success) throw new HttpError(400, "Message is empty or too long.");
     const text = parsed.data.message;

@@ -1,4 +1,4 @@
-import { errorResponse, requireUser } from "@/lib/supabase/server";
+import { errorResponse, serverDb } from "@/lib/supabase/server";
 import { buildContext, touchEnterprise } from "@/lib/ai/memory";
 import { generateJSON } from "@/lib/ai/provider";
 import { problemsSystem } from "@/lib/ai/prompts";
@@ -9,7 +9,7 @@ import { ProblemsSchema } from "@/lib/ai/schemas";
 export async function POST(_req: Request, ctx: RouteContext<"/api/enterprises/[id]/problems">) {
   try {
     const { id } = await ctx.params;
-    const { db } = await requireUser();
+    const db = serverDb();
     const context = await buildContext(db, id, "main business problems, costs, sales, constraints", {
       historyLimit: 0,
       factLimit: 25,

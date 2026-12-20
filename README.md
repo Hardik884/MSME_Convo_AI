@@ -16,7 +16,7 @@ documents, and learns from outcomes. It runs entirely on free tiers.
 | Registrations checklist | Udyam, GST, FSSAI, bank account, loans… as yes / no / applied (never ID numbers) |
 | Market prices | "Check mandi price" shows today's wholesale prices (Agmarknet) and can save them to the record |
 | Feedback | 👍 / 👎 on answers and documents. Notes on what was wrong go into later briefings; liked or corrected documents become examples |
-| Learning across enterprises | Results from similar enterprises (same sector or place) in your organisation are shown to the AI |
+| Learning across enterprises | Results from similar enterprises (same sector or place) are shown to the AI |
 | Document reading | Upload PDFs (even scanned), photos of bills or registers, Word, Excel, PowerPoint, text or voice notes. The AI reads them, summarises them, adds facts, proposes profile updates, and uses the relevant passages in later answers |
 | Enterprise memory | AI remembers facts and the profile; relevant facts are retrieved for every reply |
 | Dynamic investigation | AI asks 1–2 follow-up questions aimed at the weakest profile sections |
@@ -35,7 +35,7 @@ Aspirations, Constraints & opportunities**.
 | Part | Service | Free-tier notes |
 |---|---|---|
 | Web app | Next.js on **Vercel** (Hobby) | Hobby is for non-commercial use. For paid client work use Vercel Pro or Cloudflare |
-| Database, login, memory | **Supabase** (Postgres, Auth, pgvector) | 500 MB. Pauses after 7 days without use; restore from the dashboard |
+| Database, memory | **Supabase** (Postgres, pgvector) | 500 MB. Pauses after 7 days without use; restore from the dashboard |
 | Uploaded files | **Supabase Storage** (private bucket) | 1 GB. Files up to 15 MB each |
 | AI model | **Google Gemini API** (free tier) | Google may use free-tier data to improve its models. Don't enter personal IDs or bank details |
 | Backup AI | **Groq** (Llama) | Set `AI_PROVIDER=groq` |
@@ -63,19 +63,14 @@ Aspirations, Constraints & opportunities**.
    `supabase/migrations/20261218010000_demo_data.sql` (adds the "demo enterprises" button's data).
 4. Do the same once more with `supabase/migrations/20261219000000_documents.sql`
    (document uploads, team library, web links: tables, search, and the private `documents` storage bucket).
-5. And finally `supabase/migrations/20261219010000_learning_and_numbers.sql`
+5. Then `supabase/migrations/20261219010000_learning_and_numbers.sql`
    (registrations checklist, monthly numbers, feedback, learning across enterprises).
+6. Then `supabase/migrations/20261220000000_shared_workspace.sql`
+   (no sign-in: everyone shares one workspace — see "Working as a team").
+7. And finally `supabase/migrations/20261220010000_api_grants.sql`
+   (lets the app reach the tables; newer Supabase projects need this).
 
-### 3. Configure sign-in
-In Supabase, go to **Authentication → URL Configuration**:
-- **Site URL**: `http://localhost:3000` for now (change it to your Vercel URL later).
-- **Redirect URLs**: add `http://localhost:3000/auth/callback` (and later
-  `https://YOUR-APP.vercel.app/auth/callback`).
-
-> Supabase's built-in email sender allows only a few sign-in emails per hour. For a team,
-> add free SMTP (e.g. Brevo or Resend) under **Authentication → Emails → SMTP settings**.
-
-### 4. Run it on your computer
+### 3. Run it on your computer
 You need Node.js 20 or newer.
 
 ```bash
@@ -92,28 +87,30 @@ Open `.env.local` and fill in:
 npm run dev
 ```
 
-Open http://localhost:3000, enter your email, and click the link in the email.
+Open http://localhost:3000. There is no sign-in; the enterprise list opens straight away.
 To explore quickly, click **Add 3 demo enterprises** (Sunita Herbal, Handloom Unit, Shakti Foods).
 You can also find it later under **⚙︎** in the enterprise list.
 
-### 5. Deploy to Vercel (free)
+### 4. Deploy to Vercel (free)
 1. Push this project to GitHub.
 2. At https://vercel.com, choose **Add New → Project**, import the repository, and keep the defaults.
 3. Under **Environment Variables**, add the same values as in `.env.local`.
-4. Click **Deploy**. When it finishes, copy your URL (e.g. `https://msme-conversational-ai.vercel.app`).
-5. Back in Supabase **Authentication → URL Configuration**, set **Site URL** to that URL and add
-   `https://msme-conversational-ai.vercel.app/auth/callback` to **Redirect URLs**.
+4. Click **Deploy**. When it finishes, open your URL (e.g. `https://msme-conversational-ai.vercel.app`)
+   and share it with your team.
 
-### 6. Install on phones
+### 5. Install on phones
 Open the app's URL in **Chrome on Android**. Tap **Install app** at the top of the enterprise list,
 or use Chrome's menu, then **Add to Home screen**. It opens full-screen like a normal app.
 On iPhone, open it in Safari, tap **Share**, then **Add to Home Screen**.
 
 ## Working as a team
-Each person who signs up gets their own organisation. To share enterprises, one person opens
-**⚙︎** in the enterprise list and shares the **join code**. Colleagues enter it under
-*Join a colleague's organisation*. Everyone in an organisation sees the same enterprises.
-Row Level Security in the database keeps organisations separate.
+There is no sign-in. Everyone who opens the app's link uses **one shared workspace**: the same
+enterprises, team library, numbers and feedback.
+
+**Keep the link private.** Anyone who has it can read and change all the data, and use your free
+AI quota. Share it only inside the team, and don't post it publicly. When you have real client
+data or a bigger team, add sign-in back (the database still has organisations and access rules
+ready for it; the shared-workspace migration is what opens them).
 
 ## Switching AI models later
 All AI calls go through `src/lib/ai/provider.ts`:
@@ -135,8 +132,8 @@ npm run build      # production build
 Project layout:
 
 ```
-supabase/migrations/      database schema + RLS policies, demo data
-src/proxy.ts              session refresh + redirect to /login
+supabase/migrations/      database schema, access rules, demo data, shared workspace
+src/lib/workspace.ts      the shared workspace id (no sign-in)
 src/lib/profile.ts        six discovery sections, fields, completeness
 src/lib/ai/provider.ts    Gemini / Groq / embeddings (only place that calls an LLM)
 src/lib/ai/prompts.ts     all prompts
@@ -157,12 +154,13 @@ src/lib/strings.ts        all UI text (for Hindi/Marathi later)
 ## Troubleshooting
 - **"The free AI quota is busy"**: the Gemini free tier allows a limited number of requests per
   minute. Wait a minute, or set `AI_PROVIDER=groq`.
-- **Sign-in link doesn't work**: check the Redirect URLs in Supabase (step 3), and open the link
-  on the same device and browser.
 - **"Add demo enterprises" shows an error**: run the second SQL file (setup step 2.3).
 - **Uploading a document shows "Bucket not found"** or a permission error: run the third SQL file
   (setup step 2.4).
 - **Monthly numbers, registrations or 👍/👎 don't save**: run the fourth SQL file (setup step 2.5).
+- **"Row-level security" or "permission denied" errors, or the enterprise list stays empty**:
+  run the last two SQL files, `20261220000000_shared_workspace.sql` and
+  `20261220010000_api_grants.sql` (setup steps 2.6 and 2.7).
 - **"Market prices need DATA_GOV_API_KEY"**: add the free key from data.gov.in (setup step 1.5).
 - **A web link says "could not be read"**: Instagram and Google Maps often block reading. Use the
   business's own website, or copy the details (reviews, prices) into the chat.

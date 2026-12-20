@@ -150,7 +150,6 @@ export type Feedback = {
   output_id: string | null;
   rating: 1 | -1;
   comment: string | null;
-  created_by: string;
 };
 
 /** sessionStorage key for the description a new enterprise was created with. */

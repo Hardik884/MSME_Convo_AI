@@ -1,27 +1,14 @@
 import "server-only";
-import { cookies } from "next/headers";
-import { createServerClient } from "@supabase/ssr";
-import type { SupabaseClient, User } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
-/** Supabase client for route handlers, acting as the signed-in user (RLS applies). */
-export async function supabaseServer(): Promise<SupabaseClient> {
-  const store = await cookies();
-  return createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    {
-      cookies: {
-        getAll: () => store.getAll(),
-        setAll: (list) => {
-          try {
-            list.forEach(({ name, value, options }) => store.set(name, value, options));
-          } catch {
-            // Called from a context that cannot set cookies; the proxy refreshes them.
-          }
-        },
-      },
-    },
-  );
+/**
+ * Supabase client for route handlers. There is no sign-in: everyone shares one workspace,
+ * and the database's access rules allow the app's public (anon) key.
+ */
+export function serverDb(): SupabaseClient {
+  return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
 }
 
 export class HttpError extends Error {
@@ -31,14 +18,6 @@ export class HttpError extends Error {
   ) {
     super(message);
   }
-}
-
-/** Returns the client and user, or throws a 401. */
-export async function requireUser(): Promise<{ db: SupabaseClient; user: User }> {
-  const db = await supabaseServer();
-  const { data } = await db.auth.getUser();
-  if (!data.user) throw new HttpError(401, "Please sign in again.");
-  return { db, user: data.user };
 }
 
 /** Turns thrown errors into JSON responses for route handlers. */

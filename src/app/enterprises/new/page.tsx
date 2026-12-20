@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
+import { SHARED_ORG_ID } from "@/lib/workspace";
 import { normalizeProfile } from "@/lib/profile";
 import { SECTORS, t } from "@/lib/strings";
 import { FIRST_MESSAGE_KEY } from "@/lib/types";
@@ -24,16 +25,11 @@ export default function NewEnterprisePage() {
     setBusy(true);
     setError("");
     const db = supabaseBrowser();
-    const { data: member, error: mErr } = await db.from("members").select("org_id").limit(1).single();
-    if (mErr || !member) {
-      setBusy(false);
-      return setError(mErr?.message ?? "No organisation found for your account.");
-    }
     const clean = (v: string) => v.trim() || null;
     const { data, error } = await db
       .from("enterprises")
       .insert({
-        org_id: member.org_id,
+        org_id: SHARED_ORG_ID,
         name: form.name.trim(),
         contact_person: clean(form.contact_person),
         location: clean(form.location),

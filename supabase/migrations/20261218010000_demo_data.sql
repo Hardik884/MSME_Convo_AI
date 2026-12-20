@@ -2,7 +2,7 @@
 -- Run in Supabase after the first migration: SQL Editor → paste this whole file → Run.
 
 -- ---------------------------------------------------------------------------
--- Demo data: three sample enterprises for the caller's organisation
+-- Demo data: three sample enterprises for the caller's organisation (or the shared workspace)
 -- ---------------------------------------------------------------------------
 create or replace function public.seed_demo_enterprises() returns int
 language plpgsql security invoker set search_path = public as $$
@@ -12,8 +12,9 @@ declare
   v_m uuid;
   v_f uuid;
 begin
+  -- The signed-in user's organisation, or the shared workspace when the app runs without sign-in.
   select org_id into v_org from members where user_id = auth.uid() limit 1;
-  if v_org is null then raise exception 'No organisation for this user'; end if;
+  if v_org is null then v_org := '00000000-0000-0000-0000-000000000001'; end if;
 
   -- 1. Sunita Herbal
   insert into enterprises (org_id, name, contact_person, location, sector, description, profile)

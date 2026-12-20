@@ -15,7 +15,7 @@ export function FeedbackButtons({ ws, messageId, outputId }: { ws: WorkspaceData
     const db = supabaseBrowser();
     setBusy(true);
     try {
-      // Remove my earlier rating (RLS only lets me delete my own).
+      // One shared rating per answer: replace the earlier one.
       const column = messageId ? "message_id" : "output_id";
       if (mine) await db.from("answer_feedback").delete().eq("id", mine.id);
       if (mine?.rating !== rating) {

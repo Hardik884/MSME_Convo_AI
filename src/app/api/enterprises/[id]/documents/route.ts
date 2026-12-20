@@ -1,4 +1,4 @@
-import { errorResponse, requireUser } from "@/lib/supabase/server";
+import { errorResponse, serverDb } from "@/lib/supabase/server";
 import { handleDocumentRequest } from "@/lib/ai/document-request";
 import { touchEnterprise } from "@/lib/ai/memory";
 
@@ -9,7 +9,7 @@ export const maxDuration = 60;
 export async function POST(req: Request, ctx: RouteContext<"/api/enterprises/[id]/documents">) {
   try {
     const { id } = await ctx.params;
-    const { db } = await requireUser();
+    const db = serverDb();
     const { doc, result: r } = await handleDocumentRequest(db, await req.json().catch(() => null), { enterpriseId: id });
 
     const lines = [

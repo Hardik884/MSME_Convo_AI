@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { normalizeProfile, overallCompleteness } from "@/lib/profile";
@@ -65,7 +65,7 @@ export function EnterpriseSidebar() {
       <div className="flex items-center justify-between gap-2 px-4 pt-4">
         <h1 className="mr-auto text-lg font-semibold">{t.enterprises}</h1>
         <InstallButton />
-        <Button variant="ghost" size="sm" onClick={() => setSettingsOpen(true)} aria-label="Account and organisation">
+        <Button variant="ghost" size="sm" onClick={() => setSettingsOpen(true)} aria-label={t.settings}>
           ⚙︎
         </Button>
       </div>
@@ -126,53 +126,10 @@ export function EnterpriseSidebar() {
 }
 
 function OrgSettings({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const router = useRouter();
-  const [org, setOrg] = useState<{ name: string; join_code: string } | null>(null);
-  const [email, setEmail] = useState("");
-  const [code, setCode] = useState("");
-  const [msg, setMsg] = useState("");
-
-  useEffect(() => {
-    if (!open) return;
-    const db = supabaseBrowser();
-    db.auth.getUser().then(({ data }) => setEmail(data.user?.email ?? ""));
-    db.from("organisations").select("name, join_code").limit(1).single().then(({ data }) => setOrg(data));
-  }, [open]);
-
-  async function join() {
-    setMsg("");
-    const { error } = await supabaseBrowser().rpc("join_organisation", { p_code: code });
-    if (error) return setMsg(error.message);
-    window.dispatchEvent(new Event(ENTERPRISES_CHANGED));
-    onClose();
-    router.push("/enterprises");
-  }
-
-  async function signOut() {
-    await supabaseBrowser().auth.signOut();
-    router.replace("/login");
-  }
-
   return (
-    <Sheet open={open} onClose={onClose} title={org?.name ?? "Organisation"}>
+    <Sheet open={open} onClose={onClose} title={t.settings}>
       <div className="flex flex-col gap-4 text-sm">
-        <p className="text-muted">Signed in as {email}</p>
-        {org && (
-          <div>
-            <Label>{t.yourJoinCode}</Label>
-            <code className="rounded-lg bg-surface-2 px-3 py-1.5 text-base tracking-widest">{org.join_code}</code>
-          </div>
-        )}
-        <div>
-          <Label htmlFor="join">{t.joinOrg}</Label>
-          <div className="flex gap-2">
-            <Input id="join" placeholder={t.joinCode} value={code} onChange={(e) => setCode(e.target.value)} />
-            <Button onClick={join} disabled={!code.trim()}>
-              {t.join}
-            </Button>
-          </div>
-          <p className="mt-1 text-xs text-muted">Joining moves you out of your current organisation.</p>
-        </div>
+        <p className="text-muted">{t.sharedWorkspaceNote}</p>
         <div>
           <Label>{t.demoData}</Label>
           <DemoButton
@@ -182,10 +139,6 @@ function OrgSettings({ open, onClose }: { open: boolean; onClose: () => void }) 
             }}
           />
         </div>
-        <ErrorText>{msg}</ErrorText>
-        <Button variant="secondary" onClick={signOut}>
-          {t.signOut}
-        </Button>
       </div>
     </Sheet>
   );

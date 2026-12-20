@@ -9,11 +9,11 @@ import type { DocumentRow } from "@/lib/types";
 import { Button, ErrorText, Label, Spinner } from "@/components/ui";
 import { deleteDocument, DocumentCard, LinkSheet, openDocument, uploadToStorage } from "@/components/documents";
 import { postJSON } from "@/components/workspace/useWorkspace";
+import { SHARED_ORG_ID } from "@/lib/workspace";
 
 /** The team library: documents shared by the whole organisation and used for every enterprise. */
 export function LibraryView() {
   const db = supabaseBrowser();
-  const [orgId, setOrgId] = useState<string | null>(null);
   const [docs, setDocs] = useState<DocumentRow[] | null>(null);
   const [category, setCategory] = useState("scheme");
   const [working, setWorking] = useState<string | null>(null);
@@ -22,15 +22,10 @@ export function LibraryView() {
   const fileInput = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async () => {
-    const { data: session } = await db.auth.getSession();
-    const me = session.session?.user.id;
-    const { data: member } = await db.from("members").select("org_id").eq("user_id", me ?? "").limit(1).maybeSingle();
-    if (!member) return setDocs([]);
-    setOrgId(member.org_id);
     const { data } = await db
       .from("documents")
       .select("*")
-      .eq("org_id", member.org_id)
+      .eq("org_id", SHARED_ORG_ID)
       .is("enterprise_id", null)
       .order("created_at", { ascending: false });
     setDocs((data ?? []) as DocumentRow[]);
@@ -83,10 +78,10 @@ export function LibraryView() {
             </select>
           </div>
           <div className="grid grid-cols-2 gap-2">
-            <Button variant="secondary" onClick={() => fileInput.current?.click()} disabled={!!working || !orgId}>
+            <Button variant="secondary" onClick={() => fileInput.current?.click()} disabled={!!working}>
               + {t.uploadDocument}
             </Button>
-            <Button variant="secondary" onClick={() => setLinkOpen(true)} disabled={!!working || !orgId}>
+            <Button variant="secondary" onClick={() => setLinkOpen(true)} disabled={!!working}>
               🔗 {t.addLink}
             </Button>
           </div>
@@ -120,9 +115,9 @@ export function LibraryView() {
         onChange={(e) => {
           const file = e.target.files?.[0];
           e.target.value = "";
-          if (file && orgId) {
+          if (file) {
             void run(t.readingDocument(file.name), async () =>
-              postJSON("/api/library", { ...(await uploadToStorage(orgId, file)), category }),
+              postJSON("/api/library", { ...(await uploadToStorage(SHARED_ORG_ID, file)), category }),
             );
           }
         }}

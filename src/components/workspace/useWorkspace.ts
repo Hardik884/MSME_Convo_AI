@@ -93,16 +93,12 @@ export function useWorkspace(id: string) {
     setNumbers((data ?? []) as MonthlyNumbers[]);
   }, [db, id]);
 
-  /** The signed-in user's own thumbs up / down for this enterprise. */
+  /** Thumbs up / down on this enterprise's answers and documents (one shared rating each). */
   const loadFeedback = useCallback(async () => {
-    const { data: session } = await db.auth.getSession();
-    const me = session.session?.user.id;
-    if (!me) return;
     const { data } = await db
       .from("answer_feedback")
-      .select("id, message_id, output_id, rating, comment, created_by")
-      .eq("enterprise_id", id)
-      .eq("created_by", me);
+      .select("id, message_id, output_id, rating, comment")
+      .eq("enterprise_id", id);
     setFeedback((data ?? []) as Feedback[]);
   }, [db, id]);
 

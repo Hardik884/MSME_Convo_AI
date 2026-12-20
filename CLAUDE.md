@@ -21,7 +21,7 @@ constraints_opportunities.
 
 ## Constraints
 - Must run entirely on free tiers: Next.js (App Router, TypeScript) on Vercel Hobby,
-  Supabase free (Postgres, Auth, pgvector), Google Gemini API free tier, Tavily free tier.
+  Supabase free (Postgres, Storage, pgvector), Google Gemini API free tier, Tavily free tier.
 - All LLM calls go through `src/lib/ai/provider.ts`. Provider and model names come from env
   vars (`AI_PROVIDER=gemini|groq`, `AI_MODEL`, `AI_EMBED_MODEL`).
 - Mobile-first UI (field staff use low-cost Android phones on slow networks). Tailwind with
@@ -31,12 +31,13 @@ constraints_opportunities.
 - Never store secrets in code. Use `.env.local`; `.env.example` documents every variable.
 - Every AI-proposed change to the enterprise profile must be reviewed (accept/edit/reject)
   by the user before it is saved.
-- Supabase Row Level Security: users only see enterprises of their own organisation.
+- No sign-in for now: everyone with the link shares one workspace (`SHARED_ORG_ID` in
+  `src/lib/workspace.ts`, opened up by `supabase/migrations/20261220000000_shared_workspace.sql`).
+  Organisations and Row Level Security stay in the schema so sign-in can return later.
 - Small, readable code. README explains setup and deployment for a non-expert.
 
 ## Architecture notes
 - Next.js 16 with Cache Components: pages are thin server files that render client
   components inside `<Suspense>`. Data is read in the browser with the Supabase browser
-  client (RLS protects it). AI work happens in route handlers under `src/app/api/`.
-- `src/proxy.ts` refreshes the Supabase session cookie and redirects signed-out users.
+  client with the public anon key. AI work happens in route handlers under `src/app/api/`.
 - Database schema: `supabase/migrations/`. Run tests with `npm test`.
