@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ExtractionSchema, ProblemsSchema, SolutionsSchema } from "@/lib/ai/schemas";
 import { parseJSONLoose, splitSuggestions, SUGGESTION_MARKER, visibleStreamText } from "@/lib/ai/parse";
 import { normalizeProfile, overallCompleteness, setField, weakestSections } from "@/lib/profile";
+import { embedInput } from "@/lib/ai/embed-input";
 
 describe("ExtractionSchema", () => {
   it("accepts a typical model reply and coerces values", () => {
@@ -77,5 +78,22 @@ describe("profile", () => {
     p = setField(p, "business", "what_it_does", "Herbal soap");
     expect(p.business.completeness).toBe(20);
     expect(weakestSections(p, 1)[0]).not.toBe("business");
+  });
+});
+
+describe("embedInput", () => {
+  it("uses taskType for gemini-embedding-001", () => {
+    expect(embedInput("gemini-embedding-001", "soap base", "RETRIEVAL_QUERY")).toEqual({
+      content: { parts: [{ text: "soap base" }] },
+      taskType: "RETRIEVAL_QUERY",
+    });
+  });
+  it("uses text prefixes for gemini-embedding-2", () => {
+    expect(embedInput("gemini-embedding-2", "soap base", "RETRIEVAL_QUERY")).toEqual({
+      content: { parts: [{ text: "task: search result | query: soap base" }] },
+    });
+    expect(embedInput("gemini-embedding-2", "Pays ₹200/kg", "RETRIEVAL_DOCUMENT")).toEqual({
+      content: { parts: [{ text: "title: none | text: Pays ₹200/kg" }] },
+    });
   });
 });

@@ -115,7 +115,10 @@ ready for it; the shared-workspace migration is what opens them).
 ## Switching AI models later
 All AI calls go through `src/lib/ai/provider.ts`:
 - `AI_PROVIDER=groq` uses Groq (Llama 3.3 70B by default).
-- `AI_MODEL=...` picks another model, e.g. a newer Gemini Flash.
+- `AI_MODEL=...` picks another model, e.g. a newer Gemini Flash. The default is `gemini-3.8-flash`;
+  when its free quota is busy the app switches to `gemini-3.5-flash-lite` by itself (`AI_FALLBACK_MODEL`).
+- Don't change `AI_EMBED_MODEL` once you have data: memory saved with one embedding model can't be
+  searched with another.
 - To use a paid model (e.g. Claude) once you have clients, add a branch in `provider.ts`.
   The rest of the app does not change.
 

@@ -1,9 +1,10 @@
 import "server-only";
+import { embedInput } from "./embed-input";
 import type { z } from "zod";
 import { parseJSONLoose } from "./parse";
 
 // Every LLM call in the app goes through this file.
-// AI_PROVIDER=gemini (default) or groq. Models come from AI_MODEL / AI_EMBED_MODEL.
+// AI_PROVIDER=gemini (default) or groq. Models come from AI_MODEL / AI_FALLBACK_MODEL / AI_EMBED_MODEL.
 
 export type ChatTurn = { role: "user" | "assistant"; content: string };
 
@@ -25,9 +26,34 @@ export class AIError extends Error {
 
 const provider = () => (process.env.AI_PROVIDER ?? "gemini").toLowerCase();
 
+// Stable Gemini models with no announced shutdown and a free tier (checked December 2026).
+const GEMINI_MODEL = "gemini-3.8-flash";
+const GEMINI_FALLBACK_MODEL = "gemini-3.5-flash-lite";
+const GEMINI_EMBED_MODEL = "gemini-embedding-2";
+
 function model(): string {
   if (process.env.AI_MODEL) return process.env.AI_MODEL;
-  return provider() === "groq" ? "llama-3.3-70b-versatile" : "gemini-2.5-flash";
+  return provider() === "groq" ? "llama-3.3-70b-versatile" : GEMINI_MODEL;
+}
+
+/** Gemini models to try in order: the main one, then a lighter one when the free quota is busy. */
+function geminiModels(): string[] {
+  const main = provider() === "gemini" ? model() : GEMINI_MODEL;
+  const fallback = process.env.AI_FALLBACK_MODEL || GEMINI_FALLBACK_MODEL;
+  return fallback === main || fallback === "none" ? [main] : [main, fallback];
+}
+
+/** Calls a Gemini endpoint (e.g. ":generateContent"), moving to the fallback model on a quota error. */
+async function callGemini(action: string, body: string): Promise<Response> {
+  const models = geminiModels();
+  for (let i = 0; ; i++) {
+    try {
+      return await call(`${GEMINI}/models/${models[i]}${action}`, { method: "POST", headers: geminiHeaders(), body });
+    } catch (err) {
+      if (!(err instanceof AIError) || err.status !== 429 || i === models.length - 1) throw err;
+      console.warn(`${models[i]} quota busy; trying ${models[i + 1]}`);
+    }
+  }
 }
 
 const GEMINI = "https://generativelanguage.googleapis.com/v1beta";
@@ -117,11 +143,7 @@ export async function generateText(o: GenerateOptions): Promise<string> {
     const data = (await res.json()) as { choices?: { message?: { content?: string } }[] };
     return data.choices?.[0]?.message?.content ?? "";
   }
-  const res = await call(`${GEMINI}/models/${model()}:generateContent`, {
-    method: "POST",
-    headers: geminiHeaders(),
-    body: geminiBody(o),
-  });
+  const res = await callGemini(":generateContent", geminiBody(o));
   return geminiText(await res.json());
 }
 
@@ -150,11 +172,7 @@ export async function* streamText(o: GenerateOptions): AsyncGenerator<string> {
   const isGroq = provider() === "groq";
   const res = isGroq
     ? await call(`${GROQ}/chat/completions`, { method: "POST", headers: groqHeaders(), body: groqBody(o, true) })
-    : await call(`${GEMINI}/models/${model()}:streamGenerateContent?alt=sse`, {
-        method: "POST",
-        headers: geminiHeaders(),
-        body: geminiBody(o),
-      });
+    : await callGemini(":streamGenerateContent?alt=sse", geminiBody(o));
   if (!res.body) throw new AIError("No response from the AI service.");
 
   const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
@@ -188,11 +206,9 @@ export async function readFile(file: { data: Uint8Array; mimeType: string }, ins
   if (!process.env.GEMINI_API_KEY) {
     throw new AIError("Reading PDFs, photos and voice notes needs GEMINI_API_KEY in .env.local.", 500);
   }
-  const fileModel = provider() === "gemini" ? model() : "gemini-2.5-flash";
-  const res = await call(`${GEMINI}/models/${fileModel}:generateContent`, {
-    method: "POST",
-    headers: geminiHeaders(),
-    body: JSON.stringify({
+  const res = await callGemini(
+    ":generateContent",
+    JSON.stringify({
       contents: [
         {
           role: "user",
@@ -204,7 +220,7 @@ export async function readFile(file: { data: Uint8Array; mimeType: string }, ins
       ],
       generationConfig: { temperature: 0.1 },
     }),
-  });
+  );
   return geminiText(await res.json());
 }
 
@@ -217,7 +233,7 @@ export const EMBED_DIM = 768;
  */
 export async function embed(texts: string[], taskType: "RETRIEVAL_DOCUMENT" | "RETRIEVAL_QUERY" = "RETRIEVAL_DOCUMENT"): Promise<number[][] | null> {
   if (!process.env.GEMINI_API_KEY || texts.length === 0) return null;
-  const embedModel = process.env.AI_EMBED_MODEL ?? "gemini-embedding-001";
+  const embedModel = process.env.AI_EMBED_MODEL || GEMINI_EMBED_MODEL;
   try {
     const res = await call(`${GEMINI}/models/${embedModel}:batchEmbedContents`, {
       method: "POST",
@@ -225,8 +241,7 @@ export async function embed(texts: string[], taskType: "RETRIEVAL_DOCUMENT" | "R
       body: JSON.stringify({
         requests: texts.map((text) => ({
           model: `models/${embedModel}`,
-          content: { parts: [{ text }] },
-          taskType,
+          ...embedInput(embedModel, text, taskType),
           outputDimensionality: EMBED_DIM,
         })),
       }),
@@ -239,7 +254,7 @@ export async function embed(texts: string[], taskType: "RETRIEVAL_DOCUMENT" | "R
   }
 }
 
-// Truncated Gemini embeddings should be re-normalised before cosine search.
+// Truncated embeddings are re-normalised before cosine search (gemini-embedding-2 already does this).
 function normalize(v: number[]): number[] {
   const n = Math.sqrt(v.reduce((s, x) => s + x * x, 0)) || 1;
   return v.map((x) => x / n);
