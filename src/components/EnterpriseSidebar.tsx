@@ -1,6 +1,6 @@
 "use client";
 
-import { LibraryBig, Search, Settings, SquarePen } from "lucide-react";
+import { ChartNoAxesColumn, LibraryBig, Search, Settings, SquarePen } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -8,7 +8,9 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import { normalizeProfile, overallCompleteness } from "@/lib/profile";
 import { t } from "@/lib/strings";
 import type { Enterprise } from "@/lib/types";
+import { useReloadOnChange } from "@/lib/team-sync";
 import { InstallButton } from "@/components/AppChrome";
+import { TeamSettings } from "@/components/Team";
 import { Button, cn, ErrorText, IconButton, Label, ProgressRing, Sheet } from "@/components/ui";
 
 export const ENTERPRISES_CHANGED = "enterprises:changed";
@@ -44,6 +46,7 @@ export function EnterpriseSidebar() {
     window.addEventListener(ENTERPRISES_CHANGED, load);
     return () => window.removeEventListener(ENTERPRISES_CHANGED, load);
   }, [load]);
+  useReloadOnChange(["enterprises"], load);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -73,6 +76,9 @@ export function EnterpriseSidebar() {
       <div className="flex flex-col gap-0.5 px-2">
         <NavLink href="/enterprises/new" active={pathname === "/enterprises/new"} icon={<SquarePen size={18} />}>
           {t.newEnterprise}
+        </NavLink>
+        <NavLink href="/enterprises/progress" active={pathname === "/enterprises/progress"} icon={<ChartNoAxesColumn size={18} />}>
+          {t.teamProgress}
         </NavLink>
         <NavLink href="/enterprises/library" active={pathname === "/enterprises/library"} icon={<LibraryBig size={18} />}>
           {t.library}
@@ -146,8 +152,8 @@ function NavLink({ href, active, icon, children }: { href: string; active: boole
 function OrgSettings({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (
     <Sheet open={open} onClose={onClose} title={t.settings}>
-      <div className="flex flex-col gap-4 text-sm">
-        <p className="text-muted">{t.sharedWorkspaceNote}</p>
+      <div className="flex flex-col gap-6 text-sm">
+        <TeamSettings />
         <div>
           <Label>{t.demoData}</Label>
           <DemoButton

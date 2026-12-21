@@ -11,6 +11,7 @@ import { Button, ErrorText, Label, Select, Spinner } from "@/components/ui";
 import { deleteDocument, DocumentCard, LinkSheet, openDocument, uploadToStorage } from "@/components/documents";
 import { postJSON } from "@/components/workspace/useWorkspace";
 import { SHARED_ORG_ID } from "@/lib/workspace";
+import { useReloadOnChange } from "@/lib/team-sync";
 
 /** The team library: documents shared by the whole organisation and used for every enterprise. */
 export function LibraryView() {
@@ -36,6 +37,7 @@ export function LibraryView() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- loading data on mount
     load();
   }, [load]);
+  useReloadOnChange(["documents"], load);
 
   async function run(label: string, fn: () => Promise<unknown>) {
     setError("");

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { errorResponse, HttpError, serverDb } from "@/lib/supabase/server";
+import { errorResponse, HttpError, requireMember } from "@/lib/supabase/server";
 import { loadEnterprise } from "@/lib/ai/memory";
 import { saveFacts } from "@/lib/ai/extract";
 import { mandiPrices, pricesToFact, titleCase } from "@/lib/market";
@@ -14,7 +14,7 @@ const Body = z.object({
 export async function POST(req: Request, ctx: RouteContext<"/api/enterprises/[id]/market-prices">) {
   try {
     const { id } = await ctx.params;
-    const db = serverDb();
+    const db = await requireMember();
     const parsed = Body.safeParse(await req.json().catch(() => null));
     if (!parsed.success) throw new HttpError(400, "Enter a commodity, e.g. Onion or Turmeric.");
     await loadEnterprise(db, id); // checks access

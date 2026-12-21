@@ -1,14 +1,27 @@
 import "server-only";
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { cookies } from "next/headers";
+import { createServerClient } from "@supabase/ssr";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
-/**
- * Supabase client for route handlers. There is no sign-in: everyone shares one workspace,
- * and the database's access rules allow the app's public (anon) key.
- */
-export function serverDb(): SupabaseClient {
-  return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
+/** Supabase client for route handlers, acting as the signed-in user (RLS applies). */
+async function supabaseServer(): Promise<SupabaseClient> {
+  const store = await cookies();
+  return createServerClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    {
+      cookies: {
+        getAll: () => store.getAll(),
+        setAll: (list) => {
+          try {
+            list.forEach(({ name, value, options }) => store.set(name, value, options));
+          } catch {
+            // Called from a context that cannot set cookies; the proxy refreshes them.
+          }
+        },
+      },
+    },
+  );
 }
 
 export class HttpError extends Error {
@@ -18,6 +31,16 @@ export class HttpError extends Error {
   ) {
     super(message);
   }
+}
+
+/** Returns a client acting as the signed-in team member. Others get an error, so they cannot use the AI quota. */
+export async function requireMember(): Promise<SupabaseClient> {
+  const db = await supabaseServer();
+  const { data } = await db.auth.getUser();
+  if (!data.user) throw new HttpError(401, "Please sign in again.");
+  const { data: member } = await db.from("members").select("org_id").eq("user_id", data.user.id).limit(1).maybeSingle();
+  if (!member) throw new HttpError(403, "You are not in the team yet. Enter the team code first.");
+  return db;
 }
 
 /** Turns thrown errors into JSON responses for route handlers. */

@@ -1,3 +1,4 @@
+import { stageOf } from "@/lib/progress";
 import { describe, expect, it } from "vitest";
 import { margin, numbersToText, profit } from "@/lib/numbers";
 import { normalizeRegistrations, registrationsToText } from "@/lib/registrations";
@@ -54,5 +55,16 @@ describe("registrations", () => {
     const text = registrationsToText({ udyam: { status: "yes" }, gst: { status: "no", note: "turnover below limit" }, fssai: { status: "unknown" } });
     expect(text).toBe("- Udyam registration: Yes\n- GST registration: No (turnover below limit)");
     expect(registrationsToText(null)).toBe("(not recorded yet)");
+  });
+});
+
+describe("team progress stage", () => {
+  it("moves from understanding to results", () => {
+    expect(stageOf([], 0)).toBe(0);
+    expect(stageOf([{ status: "suggested" }], 0)).toBe(0);
+    expect(stageOf([{ status: "open" }], 0)).toBe(1);
+    expect(stageOf([{ status: "open" }, { status: "solving" }], 0)).toBe(2);
+    expect(stageOf([{ status: "resolved" }, { status: "open" }], 0)).toBe(3);
+    expect(stageOf([], 1)).toBe(3);
   });
 });

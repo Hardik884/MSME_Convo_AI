@@ -1,7 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
+import { useTeamSync } from "@/lib/team-sync";
+import { useTeam } from "@/components/Team";
 import { normalizeProfile, type Profile } from "@/lib/profile";
 import type { DocumentRow, Enterprise, Fact, Feedback, MonthlyNumbers, Message, Outcome, Output, Problem, Proposal, Solution } from "@/lib/types";
 
@@ -25,6 +27,19 @@ export function useWorkspace(id: string) {
   const [notFound, setNotFound] = useState(false);
 
   const db = supabaseBrowser();
+  const { me } = useTeam();
+  const sending = useRef(false);
+  /** While this screen sends a message it shows its own reply, so the live copy is skipped. */
+  const setSending = useCallback((on: boolean) => {
+    sending.current = on;
+  }, []);
+
+  /** Adds a message once, in time order (it can arrive both as a reply and as a live update). */
+  const addMessage = useCallback((m: Message) => {
+    setMessages((list) =>
+      list.some((x) => x.id === m.id) ? list : [...list, m].sort((a, b) => a.created_at.localeCompare(b.created_at)),
+    );
+  }, []);
 
   const loadEnterprise = useCallback(async () => {
     const { data } = await db.from("enterprises").select("*").eq("id", id).maybeSingle();
@@ -123,13 +138,55 @@ export function useWorkspace(id: string) {
     reloadAll();
   }, [reloadAll]);
 
+  // Live sync: load only what a teammate changed.
+  const due = useRef(new Set<() => Promise<unknown>>());
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  useTeamSync((change) => {
+    if (change && change.enterprise_id !== id && !(change.table === "solutions" && !change.enterprise_id)) return;
+    if (change?.table === "messages" && change.op === "INSERT" && change.id) {
+      void db
+        .from("messages")
+        .select("*")
+        .eq("id", change.id)
+        .maybeSingle()
+        .then(({ data }) => {
+          if (data && !(sending.current && data.created_by === me)) addMessage(data as Message);
+        });
+      return;
+    }
+    const loaders: Record<string, () => Promise<unknown>> = {
+      enterprises: loadEnterprise,
+      messages: loadMessages,
+      profile_proposals: loadProposals,
+      facts: loadFacts,
+      problems: loadProblems,
+      solutions: loadProblems,
+      outputs: loadOutputs,
+      outcomes: loadOutcomes,
+      documents: loadDocuments,
+      monthly_numbers: loadNumbers,
+      answer_feedback: loadFeedback,
+    };
+    const loader = change ? loaders[change.table] : reloadAll;
+    if (!loader) return;
+    due.current.add(loader);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => {
+      const run = [...due.current];
+      due.current.clear();
+      run.forEach((load) => void load());
+    }, 300);
+  });
+
   return {
     id,
     enterprise,
     profile,
     setProfile,
     messages,
-    setMessages,
+    addMessage,
+    setSending,
     proposals,
     facts,
     problems,

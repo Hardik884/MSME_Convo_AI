@@ -76,7 +76,7 @@ export function Workspace() {
   }
 
   const appendMessage = (m: Message | null | undefined) => {
-    if (m) ws.setMessages((list) => [...list, m]);
+    if (m) ws.addMessage(m);
   };
 
   /** Document ingestion: upload to private storage, then the server reads it. */

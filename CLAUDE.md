@@ -32,9 +32,13 @@ constraints_opportunities.
 - Never store secrets in code. Use `.env.local`; `.env.example` documents every variable.
 - Every AI-proposed change to the enterprise profile must be reviewed (accept/edit/reject)
   by the user before it is saved.
-- No sign-in for now: everyone with the link shares one workspace (`SHARED_ORG_ID` in
-  `src/lib/workspace.ts`, opened up by `supabase/migrations/20261220000000_shared_workspace.sql`).
-  Organisations and Row Level Security stay in the schema so sign-in can return later.
+- Sign-in is email + password. Everyone who joins with the team code is in one team
+  (`SHARED_ORG_ID` in `src/lib/workspace.ts`) and sees the same enterprises and chats. Access is
+  enforced by Row Level Security (`20261221000000_team_login.sql`); API routes start with
+  `requireMember()`.
+- Screens stay in sync: database triggers send a small note to the team's private Realtime
+  channel, and `src/lib/team-sync.ts` tells screens what to reload. New tables that teammates see
+  need the `notify_team` trigger.
 - Small, readable code. README explains setup and deployment for a non-expert.
 
 ## Architecture notes

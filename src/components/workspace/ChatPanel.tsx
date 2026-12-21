@@ -21,6 +21,7 @@ import { FIRST_MESSAGE_KEY, type Message, type Suggestion } from "@/lib/types";
 import { Markdown } from "@/components/Markdown";
 import { Button, cn, ErrorText, IconButton, Spinner } from "@/components/ui";
 import { ENTERPRISES_CHANGED } from "@/components/EnterpriseSidebar";
+import { useTeam } from "@/components/Team";
 import type { WorkspaceData } from "./useWorkspace";
 import { ProblemCard, SolutionList } from "./ProblemsPanel";
 import type { Actions } from "./Workspace";
@@ -61,6 +62,7 @@ export function ChatPanel({ ws, actions }: { ws: WorkspaceData; actions: Actions
       return;
     }
     setBusy(true);
+    ws.setSending(true);
     setPendingUser(message);
     setStreaming("");
     setInput("");
@@ -87,12 +89,12 @@ export function ChatPanel({ ws, actions }: { ws: WorkspaceData; actions: Actions
           if (!line.trim()) continue;
           const ev = JSON.parse(line) as StreamEvent;
           if (ev.type === "user") {
-            ws.setMessages((m) => [...m, ev.message]);
+            ws.addMessage(ev.message);
             setPendingUser(null);
           } else if (ev.type === "text") {
             setStreaming(ev.text);
           } else if (ev.type === "done") {
-            if (ev.message) ws.setMessages((m) => [...m, ev.message!]);
+            if (ev.message) ws.addMessage(ev.message);
             ok = true;
             void ws.loadProposals();
             void ws.loadFacts();
@@ -112,6 +114,7 @@ export function ChatPanel({ ws, actions }: { ws: WorkspaceData; actions: Actions
       setFailedText(message);
     } finally {
       setBusy(false);
+      ws.setSending(false);
       setStreaming(null);
       setPendingUser(null);
     }
@@ -276,10 +279,14 @@ export function ChatPanel({ ws, actions }: { ws: WorkspaceData; actions: Actions
   );
 }
 
-function UserBubble({ text, id }: { text: string; id?: string }) {
+/** A team member's message. `author` is shown when someone else wrote it. */
+function UserBubble({ text, id, author }: { text: string; id?: string; author?: string }) {
   return (
-    <div id={id} className="ml-auto max-w-[85%] whitespace-pre-wrap rounded-3xl bg-surface-2 px-4 py-2.5 text-base leading-relaxed">
-      {text}
+    <div className="flex flex-col items-end gap-1">
+      {author && <span className="mr-4 text-xs text-muted">{author}</span>}
+      <div id={id} className="max-w-[85%] whitespace-pre-wrap rounded-3xl bg-surface-2 px-4 py-2.5 text-base leading-relaxed">
+        {text}
+      </div>
     </div>
   );
 }
@@ -297,7 +304,11 @@ function MessageBubble({
   showSuggestions: boolean;
   onSuggestion: (s: Suggestion) => void;
 }) {
-  if (m.role === "user") return <UserBubble id={`msg-${m.id}`} text={m.content} />;
+  const { me, members } = useTeam();
+  if (m.role === "user") {
+    const author = m.created_by && m.created_by !== me ? (members.find((x) => x.user_id === m.created_by)?.name ?? t.teamMember) : undefined;
+    return <UserBubble id={`msg-${m.id}`} text={m.content} author={author} />;
+  }
   const meta = m.metadata ?? {};
   const output = meta.output_id ? ws.outputs.find((o) => o.id === meta.output_id) : undefined;
   const problems = meta.problem_ids?.length ? ws.problems.filter((p) => meta.problem_ids!.includes(p.id)) : [];

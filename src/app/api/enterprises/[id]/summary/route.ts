@@ -1,4 +1,4 @@
-import { errorResponse, serverDb } from "@/lib/supabase/server";
+import { errorResponse, requireMember } from "@/lib/supabase/server";
 import { buildContext, touchEnterprise } from "@/lib/ai/memory";
 import { generateText } from "@/lib/ai/provider";
 import { summarySystem } from "@/lib/ai/prompts";
@@ -7,7 +7,7 @@ import { summarySystem } from "@/lib/ai/prompts";
 export async function POST(_req: Request, ctx: RouteContext<"/api/enterprises/[id]/summary">) {
   try {
     const { id } = await ctx.params;
-    const db = serverDb();
+    const db = await requireMember();
     const context = await buildContext(db, id, "overall summary", { historyLimit: 0, factLimit: 20 });
 
     const [{ data: outputs }, { data: chosen }] = await Promise.all([

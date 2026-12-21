@@ -5,8 +5,41 @@ export const t = {
   tagline: "AI workspace for supporting micro and small enterprises",
 
   settings: "Settings",
-  sharedWorkspaceNote:
-    "There is no sign-in: everyone who opens this app's link shares the same enterprises and library. Only share the link with your team.",
+
+  // Sign-in and team
+  signInTitle: "Welcome back",
+  signInHelp: "Sign in to your team's workspace.",
+  signUpTitle: "Join your team",
+  signUpHelp: "Everyone in the team sees the same enterprises and chats.",
+  signIn: "Sign in",
+  signOut: "Sign out",
+  createAccount: "Create account",
+  noAccount: "New here?",
+  haveAccount: "Already have an account?",
+  yourName: "Your name",
+  email: "Email",
+  password: "Password",
+  passwordHelp: "At least 8 characters.",
+  showPassword: "Show password",
+  hidePassword: "Hide password",
+  wrongPassword: "That email or password is not right.",
+  confirmEmail: "Account created. Open the link we emailed you, then sign in.",
+  teamCode: "Team code",
+  teamCodeHelp: "Ask a teammate. It is in their Settings.",
+  joinTitle: "Enter your team code",
+  joinHelp: "Your account is ready, but it is not in the team yet.",
+  joinTeam: "Join team",
+  wrongTeamCode: "That team code is not right. Check it with a teammate.",
+  shareCodeHelp: "Give this code only to people who should see all your enterprises.",
+  teamMembers: (n: number) => `Team (${n})`,
+  teamMember: "Team member",
+  you: "You",
+  owner: "Owner",
+  remove: "Remove",
+  confirmRemoveMember: (name: string) => `Remove ${name} from the team? They lose access, and the team code changes.`,
+  teamProgress: "Team progress",
+  progressCounts: (pct: number, open: number, outputs: number, results: number) =>
+    `Profile ${pct}% · ${open} open problem${open === 1 ? "" : "s"} · ${outputs} output${outputs === 1 ? "" : "s"} · ${results} result${results === 1 ? "" : "s"}`,
 
   // Start page and empty chat
   startTitle: "Which enterprise are we helping today?",

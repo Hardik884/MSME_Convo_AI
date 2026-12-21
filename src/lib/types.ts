@@ -32,8 +32,12 @@ export type Message = {
   role: "user" | "assistant";
   content: string;
   metadata: MessageMeta;
+  /** Who wrote it (for AI replies: who asked). Empty for messages from before sign-in. */
+  created_by: string | null;
   created_at: string;
 };
+
+export type Member = { user_id: string; role: "owner" | "admin" | "member"; name: string | null; email: string | null };
 
 export type Fact = {
   id: string;

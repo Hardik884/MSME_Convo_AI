@@ -65,10 +65,15 @@ Aspirations, Constraints & opportunities**.
    (document uploads, team library, web links: tables, search, and the private `documents` storage bucket).
 5. Then `supabase/migrations/20261219010000_learning_and_numbers.sql`
    (registrations checklist, monthly numbers, feedback, learning across enterprises).
-6. Then `supabase/migrations/20261220000000_shared_workspace.sql`
-   (no sign-in: everyone shares one workspace — see "Working as a team").
-7. And finally `supabase/migrations/20261220010000_api_grants.sql`
+6. Then `supabase/migrations/20261220000000_shared_workspace.sql` (one shared workspace).
+7. Then `supabase/migrations/20261220010000_api_grants.sql`
    (lets the app reach the tables; newer Supabase projects need this).
+8. And finally `supabase/migrations/20261221000000_team_login.sql`
+   (sign-in, team code, live updates; only team members can see anything).
+9. Go to **Authentication → Sign In / Providers → Email** and turn **Confirm email** off. The free
+   plan sends only a few emails an hour, so people could get stuck waiting for one. The team code
+   is what decides who gets in.
+10. Get your team code: in **SQL Editor**, run `select join_code from organisations;`
 
 ### 3. Run it on your computer
 You need Node.js 20 or newer.
@@ -87,16 +92,17 @@ Open `.env.local` and fill in:
 npm run dev
 ```
 
-Open http://localhost:3000. There is no sign-in; the enterprise list opens straight away.
+Open http://localhost:3000, choose **Create account**, and enter the team code from step 2.10.
+Create your own account first: the first person to join becomes the team's owner.
 To explore quickly, click **Add 3 demo enterprises** (Sunita Herbal, Handloom Unit, Shakti Foods).
-You can also find it later under **⚙︎** in the enterprise list.
+You can also find it later in **Settings** (the gear).
 
 ### 4. Deploy to Vercel (free)
 1. Push this project to GitHub.
 2. At https://vercel.com, choose **Add New → Project**, import the repository, and keep the defaults.
 3. Under **Environment Variables**, add the same values as in `.env.local`.
 4. Click **Deploy**. When it finishes, open your URL (e.g. `https://msme-conversational-ai.vercel.app`)
-   and share it with your team.
+   and share it with your team, together with the team code.
 
 ### 5. Install on phones
 Open the app's URL in **Chrome on Android**. Tap **Install app** at the top of the enterprise list,
@@ -104,13 +110,21 @@ or use Chrome's menu, then **Add to Home screen**. It opens full-screen like a n
 On iPhone, open it in Safari, tap **Share**, then **Add to Home Screen**.
 
 ## Working as a team
-There is no sign-in. Everyone who opens the app's link uses **one shared workspace**: the same
-enterprises, team library, numbers and feedback.
+Everyone signs in with their own email and password, and shares **one workspace**: the same
+enterprises, chats, team library, numbers and results.
 
-**Keep the link private.** Anyone who has it can read and change all the data, and use your free
-AI quota. Share it only inside the team, and don't post it publicly. When you have real client
-data or a bigger team, add sign-in back (the database still has organisations and access rules
-ready for it; the shared-workspace migration is what opens them).
+- **Same chat, live.** When a teammate writes, or the AI replies to them, it appears on your screen
+  within a second or two, with their name on it. Profile, problems, outputs and files update too.
+- **Team progress** (in the side menu) shows every enterprise: its stage, profile %, open problems,
+  outputs, results, and who last wrote.
+- **Adding people.** Open **Settings** (the gear), copy the **team code**, and send it with the app's
+  link. They choose **Create account** and enter the code. Without the code an account sees nothing.
+- **Removing people.** The first person to join is the **owner**. The owner can remove someone in
+  Settings. They lose access straight away and the team code changes, so the old one stops working.
+- **Forgotten password.** The app has no reset emails yet (they need an email service). In Supabase,
+  open **Authentication → Users**, delete that user, and let them create an account again with the
+  team code. Their chats and records stay, but their name no longer shows on older messages. If it
+  is the owner's account, ask a developer to make someone else owner first.
 
 ## Switching AI models later
 All AI calls go through `src/lib/ai/provider.ts`:
@@ -135,8 +149,10 @@ npm run build      # production build
 Project layout:
 
 ```
-supabase/migrations/      database schema, access rules, demo data, shared workspace
-src/lib/workspace.ts      the shared workspace id (no sign-in)
+supabase/migrations/      database schema, access rules, demo data, team sign-in
+src/proxy.ts              sends signed-out people to the sign-in page
+src/lib/workspace.ts      the team id everyone belongs to
+src/lib/team-sync.ts      live updates between teammates
 src/lib/profile.ts        six discovery sections, fields, completeness
 src/lib/ai/provider.ts    Gemini / Groq / embeddings (only place that calls an LLM)
 src/lib/ai/prompts.ts     all prompts
@@ -162,8 +178,11 @@ src/lib/strings.ts        all UI text (for Hindi/Marathi later)
   (setup step 2.4).
 - **Monthly numbers, registrations or 👍/👎 don't save**: run the fourth SQL file (setup step 2.5).
 - **"Row-level security" or "permission denied" errors, or the enterprise list stays empty**:
-  run the last two SQL files, `20261220000000_shared_workspace.sql` and
-  `20261220010000_api_grants.sql` (setup steps 2.6 and 2.7).
+  run the last three SQL files in order (setup steps 2.6 to 2.8).
+- **"Enter your team code" keeps appearing**: the code was wrong or has changed. Get the current one
+  from a teammate's Settings.
+- **"Account created. Open the link we emailed you"**: *Confirm email* is still on (setup step 2.9).
+- **A teammate's messages only show after a refresh**: check that step 2.8 ran without errors.
 - **"Market prices need DATA_GOV_API_KEY"**: add the free key from data.gov.in (setup step 1.5).
 - **A web link says "could not be read"**: Instagram and Google Maps often block reading. Use the
   business's own website, or copy the details (reviews, prices) into the chat.
