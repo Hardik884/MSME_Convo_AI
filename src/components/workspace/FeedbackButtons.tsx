@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ThumbsDown, ThumbsUp } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { t } from "@/lib/strings";
 import { cn } from "@/components/ui";
@@ -28,30 +29,30 @@ export function FeedbackButtons({ ws, messageId, outputId }: { ws: WorkspaceData
     }
   }
 
-  const btn = "rounded-md px-1.5 py-0.5 text-sm hover:bg-surface-2 disabled:opacity-50";
+  const btn = "inline-flex size-8 items-center justify-center rounded-full transition-colors hover:bg-surface-2 hover:text-fg disabled:opacity-50";
   return (
-    <span className="no-print inline-flex items-center gap-0.5">
+    <span className="no-print -ml-2 inline-flex items-center">
       <button
         type="button"
-        className={cn(btn, mine?.rating === 1 ? "opacity-100" : "opacity-50")}
+        className={cn(btn, mine?.rating === 1 ? "text-fg" : "text-muted")}
         aria-label={t.helpful}
         aria-pressed={mine?.rating === 1}
         title={t.helpful}
         disabled={busy}
         onClick={() => rate(1)}
       >
-        👍
+        <ThumbsUp size={15} fill={mine?.rating === 1 ? "currentColor" : "none"} />
       </button>
       <button
         type="button"
-        className={cn(btn, mine?.rating === -1 ? "opacity-100" : "opacity-50")}
+        className={cn(btn, mine?.rating === -1 ? "text-fg" : "text-muted")}
         aria-label={t.notHelpful}
         aria-pressed={mine?.rating === -1}
         title={mine?.comment ?? t.notHelpful}
         disabled={busy}
         onClick={() => rate(-1)}
       >
-        👎
+        <ThumbsDown size={15} fill={mine?.rating === -1 ? "currentColor" : "none"} />
       </button>
     </span>
   );

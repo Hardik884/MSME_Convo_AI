@@ -1,6 +1,7 @@
 "use client";
 
 import { t } from "@/lib/strings";
+import { Link as LinkIcon, Upload } from "lucide-react";
 import { Button } from "@/components/ui";
 import { DocumentCard } from "@/components/documents";
 import type { WorkspaceData } from "./useWorkspace";
@@ -11,10 +12,10 @@ export function DocumentsPanel({ ws, actions }: { ws: WorkspaceData; actions: Ac
     <div className="flex flex-col gap-3">
       <div className="grid grid-cols-2 gap-2">
         <Button variant="secondary" onClick={actions.pickDocument} disabled={!!actions.working}>
-          + {t.uploadDocument}
+          <Upload size={16} className="shrink-0" /> {t.uploadDocument}
         </Button>
         <Button variant="secondary" onClick={actions.addLink} disabled={!!actions.working}>
-          🔗 {t.addLink}
+          <LinkIcon size={16} className="shrink-0" /> {t.addLink}
         </Button>
       </div>
       <p className="text-sm text-muted">{t.uploadHelp}</p>

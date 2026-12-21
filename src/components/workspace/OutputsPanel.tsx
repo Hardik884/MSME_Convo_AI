@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Check, Copy, Download, FilePlus, Pencil, Share2 } from "lucide-react";
 import { OUTPUT_TYPES } from "@/lib/ai/schemas";
 import { t } from "@/lib/strings";
 import type { Output } from "@/lib/types";
@@ -20,7 +21,7 @@ export function OutputsPanel({ ws, actions }: { ws: WorkspaceData; actions: Acti
   return (
     <div className="flex flex-col gap-3">
       <Button variant="secondary" onClick={() => actions.openCreateOutput(null)} disabled={!!actions.working}>
-        + {t.makeOutput}
+        <FilePlus size={16} /> {t.makeOutput}
       </Button>
       {ws.outputs.length === 0 && (
         <p className="text-sm text-muted">
@@ -96,25 +97,25 @@ export function OutputViewer({ ws, output, onClose }: { ws: WorkspaceData; outpu
       <>
       <div className="no-print mb-3 flex flex-wrap items-center gap-2">
         <Button size="sm" variant="secondary" onClick={copy}>
-          {copied ? t.copied : t.copy}
+          {copied ? <Check size={14} /> : <Copy size={14} />} {copied ? t.copied : t.copy}
         </Button>
         <a
           href={`https://wa.me/?text=${encodeURIComponent(waText)}`}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center rounded-xl border border-line px-3 py-1.5 text-xs font-medium hover:bg-surface-2"
+          className="inline-flex items-center gap-2 rounded-full border border-line px-3 py-1.5 text-xs font-medium hover:bg-surface-2"
         >
-          {t.shareWhatsApp}
+          <Share2 size={14} /> {t.shareWhatsApp}
         </a>
         <Button size="sm" variant="secondary" onClick={() => window.print()}>
-          {t.downloadPdf}
+          <Download size={14} /> {t.downloadPdf}
         </Button>
         <Button size="sm" variant="secondary" onClick={() => setDraft(output.content)}>
-          {t.editOutput}
+          <Pencil size={14} /> {t.editOutput}
         </Button>
         <FeedbackButtons ws={ws} outputId={output.id} />
       </div>
-      <div className="print-area text-[15px]">
+      <div className="print-area text-base">
         <h1 className="mb-2 hidden text-xl font-semibold print:block">{output.title}</h1>
         <Markdown>{output.content}</Markdown>
       </div>

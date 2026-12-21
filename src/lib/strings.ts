@@ -8,6 +8,13 @@ export const t = {
   sharedWorkspaceNote:
     "There is no sign-in: everyone who opens this app's link shares the same enterprises and library. Only share the link with your team.",
 
+  // Start page and empty chat
+  startTitle: "Which enterprise are we helping today?",
+  startHelp: "Pick one from the list, or add a new one.",
+  chatEmptyTitle: "What do you know so far?",
+  chatEmptyHelp:
+    "Tell the AI about costs, products, customers or problems. You can also attach documents, photos of bills or voice notes.",
+
   // Enterprise list
   enterprises: "Enterprises",
   newEnterprise: "New enterprise",
@@ -36,7 +43,6 @@ export const t = {
   creating: "Creating…",
 
   // Workspace
-  workspace: "Enterprise workspace",
   inputPlaceholder: "Ask anything or add information...",
   send: "Send",
   thinking: "Thinking…",
@@ -62,6 +68,7 @@ export const t = {
     `Delete "${name}"? The facts and pending profile updates that came from it will also be removed.`,
   findProblems: "Find problems",
   summary: "Enterprise summary",
+  summaryShort: "Summary",
   proposalsPending: (n: number) => `${n} profile update${n === 1 ? "" : "s"} proposed`,
   review: "Review",
   accept: "Accept",

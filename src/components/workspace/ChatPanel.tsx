@@ -1,10 +1,25 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import {
+  ArrowUp,
+  ClipboardCheck,
+  FilePlus,
+  FileText,
+  IndianRupee,
+  Link as LinkIcon,
+  type LucideIcon,
+  Mic,
+  Paperclip,
+  Plus,
+  ScanSearch,
+  Sparkles,
+  Square,
+} from "lucide-react";
 import { t } from "@/lib/strings";
 import { FIRST_MESSAGE_KEY, type Message, type Suggestion } from "@/lib/types";
 import { Markdown } from "@/components/Markdown";
-import { Button, cn, ErrorText, Spinner } from "@/components/ui";
+import { Button, cn, ErrorText, IconButton, Spinner } from "@/components/ui";
 import { ENTERPRISES_CHANGED } from "@/components/EnterpriseSidebar";
 import type { WorkspaceData } from "./useWorkspace";
 import { ProblemCard, SolutionList } from "./ProblemsPanel";
@@ -127,17 +142,17 @@ export function ChatPanel({ ws, actions }: { ws: WorkspaceData; actions: Actions
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex-1 overflow-y-auto px-3 py-4 md:px-6">
-        <div className="mx-auto flex max-w-2xl flex-col gap-3">
+        <div className="mx-auto flex max-w-3xl flex-col gap-5">
           {ws.loading && (
             <span className="inline-flex items-center gap-2 text-sm text-muted">
               <Spinner /> {t.loadingWorkspace}
             </span>
           )}
           {ws.messages.length === 0 && !pendingUser && !ws.loading && (
-            <p className="py-8 text-center text-sm text-muted">
-              Start by telling the AI what you know about this enterprise — costs, products, customers, problems.
-              You can also attach documents, photos of bills or voice notes with 📎.
-            </p>
+            <div className="px-4 pb-8 pt-[18vh] text-center">
+              <p className="text-2xl font-medium tracking-tight md:text-3xl">{t.chatEmptyTitle}</p>
+              <p className="mx-auto mt-3 max-w-md text-[15px] leading-relaxed text-muted">{t.chatEmptyHelp}</p>
+            </div>
           )}
           {ws.messages.map((m) => (
             <MessageBubble
@@ -151,7 +166,7 @@ export function ChatPanel({ ws, actions }: { ws: WorkspaceData; actions: Actions
           ))}
           {pendingUser && <UserBubble text={pendingUser} />}
           {streaming !== null && (
-            <div className="max-w-full text-[15px]">
+            <div className="max-w-full text-base">
               {streaming ? (
                 <Markdown>{streaming}</Markdown>
               ) : (
@@ -167,8 +182,9 @@ export function ChatPanel({ ws, actions }: { ws: WorkspaceData; actions: Actions
             </span>
           )}
           {ws.proposals.length > 0 && !busy && (
-            <div className="flex items-center justify-between gap-3 rounded-2xl border border-accent/40 bg-accent/10 px-4 py-3">
-              <span className="text-sm font-medium">✦ {t.proposalsPending(ws.proposals.length)}</span>
+            <div className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-surface px-4 py-3">
+              <span className="inline-flex items-center gap-2.5 text-sm font-medium">
+                <Sparkles size={16} className="shrink-0 text-accent" /> {t.proposalsPending(ws.proposals.length)}</span>
               <Button size="sm" onClick={actions.openProposals}>
                 {t.review}
               </Button>
@@ -188,9 +204,9 @@ export function ChatPanel({ ws, actions }: { ws: WorkspaceData; actions: Actions
         </div>
       </div>
 
-      <div className="border-t border-line bg-bg p-3 md:px-6">
+      <div className="bg-bg px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-1 md:px-6 md:pb-5">
         <form
-          className="mx-auto max-w-2xl rounded-2xl border border-line bg-surface p-2"
+          className="mx-auto max-w-3xl rounded-[26px] border border-line bg-surface p-2 transition-colors focus-within:border-muted/60"
           onSubmit={(e) => {
             e.preventDefault();
             void send(input);
@@ -208,54 +224,51 @@ export function ChatPanel({ ws, actions }: { ws: WorkspaceData; actions: Actions
             rows={Math.min(5, Math.max(1, input.split("\n").length))}
             placeholder={t.inputPlaceholder}
             aria-label={t.inputPlaceholder}
-            className="w-full resize-none bg-transparent px-2 py-1.5 text-base placeholder:text-muted focus:outline-none"
+            className="w-full resize-none bg-transparent px-3 pb-1 pt-2 text-base placeholder:text-muted focus:outline-none"
           />
           <div className="flex items-center justify-between gap-2">
             <div className="relative flex items-center gap-1">
-              <Button type="button" variant="ghost" size="sm" aria-label="More actions" onClick={() => setMenuOpen((o) => !o)}>
-                ＋
-              </Button>
+              <IconButton label="More actions" aria-expanded={menuOpen} onClick={() => setMenuOpen((o) => !o)}>
+                <Plus size={20} />
+              </IconButton>
               {menuOpen && (
-                <div className="absolute bottom-10 left-0 z-20 flex w-56 flex-col rounded-xl border border-line bg-surface p-1 shadow-lg">
-                  {[
-                    [t.uploadDocument, () => actions.pickDocument()],
-                    [t.addLink, () => actions.addLink()],
-                    [t.marketPrices, () => actions.openMarketPrices()],
-                    [t.findProblems, () => actions.findProblems(false)],
-                    [t.makeOutput, () => actions.openCreateOutput(null)],
-                    [t.recordOutcome, () => actions.openOutcome(null, null)],
-                    [t.summary, () => actions.makeSummary()],
-                  ].map(([label, fn]) => (
+                <div className="absolute bottom-12 left-0 z-20 flex w-60 flex-col rounded-2xl border border-line bg-surface-2 p-1.5 shadow-2xl shadow-black">
+                  {([
+                    [t.uploadDocument, Paperclip, () => actions.pickDocument()],
+                    [t.addLink, LinkIcon, () => actions.addLink()],
+                    [t.marketPrices, IndianRupee, () => actions.openMarketPrices()],
+                    [t.findProblems, ScanSearch, () => actions.findProblems(false)],
+                    [t.makeOutput, FilePlus, () => actions.openCreateOutput(null)],
+                    [t.recordOutcome, ClipboardCheck, () => actions.openOutcome(null, null)],
+                    [t.summary, FileText, () => actions.makeSummary()],
+                  ] satisfies [string, LucideIcon, () => void][]).map(([label, Icon, fn]) => (
                     <button
-                      key={label as string}
+                      key={label}
                       type="button"
-                      className="rounded-lg px-3 py-2 text-left text-sm hover:bg-surface-2"
+                      className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm hover:bg-line"
                       onClick={() => {
                         setMenuOpen(false);
-                        (fn as () => void)();
+                        fn();
                       }}
                     >
-                      {label as string}
+                      <Icon size={17} className="shrink-0 text-fg-2" /> {label}
                     </button>
                   ))}
                 </div>
               )}
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                aria-label={t.uploadDocument}
-                title={t.uploadDocument}
-                onClick={actions.pickDocument}
-                disabled={!!actions.working}
-              >
-                📎
-              </Button>
+              <IconButton label={t.uploadDocument} onClick={actions.pickDocument} disabled={!!actions.working}>
+                <Paperclip size={18} />
+              </IconButton>
               <MicButton onText={(txt) => setInput((v) => (v ? v + " " : "") + txt)} />
             </div>
-            <Button type="submit" size="sm" disabled={busy || !input.trim()} aria-label={t.send}>
-              {busy ? <Spinner /> : "↑"}
-            </Button>
+            <IconButton
+              type="submit"
+              label={t.send}
+              disabled={busy || !input.trim()}
+              className="bg-fg text-bg hover:bg-white/85 hover:text-bg disabled:bg-surface-2 disabled:text-muted disabled:opacity-100"
+            >
+              {busy ? <Spinner /> : <ArrowUp size={19} strokeWidth={2.4} />}
+            </IconButton>
           </div>
         </form>
       </div>
@@ -265,7 +278,7 @@ export function ChatPanel({ ws, actions }: { ws: WorkspaceData; actions: Actions
 
 function UserBubble({ text, id }: { text: string; id?: string }) {
   return (
-    <div id={id} className="ml-auto max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-surface-2 px-4 py-2.5 text-[15px]">
+    <div id={id} className="ml-auto max-w-[85%] whitespace-pre-wrap rounded-3xl bg-surface-2 px-4 py-2.5 text-base leading-relaxed">
       {text}
     </div>
   );
@@ -292,7 +305,7 @@ function MessageBubble({
   const document = meta.document_id ? ws.documents.find((d) => d.id === meta.document_id) : undefined;
 
   return (
-    <div id={`msg-${m.id}`} className="flex max-w-full flex-col gap-2 text-[15px]">
+    <div id={`msg-${m.id}`} className="flex max-w-full flex-col gap-2 text-base">
       <Markdown>{m.content}</Markdown>
       {problems.length > 0 && (
         <div className="flex flex-col gap-2">
@@ -304,18 +317,18 @@ function MessageBubble({
       {solutionProblem && <SolutionList problem={solutionProblem} ws={ws} actions={actions} />}
       {output && (
         <Button variant="secondary" size="sm" className="self-start" onClick={() => actions.openOutput(output.id)}>
-          📄 {output.title}
+          <FileText size={15} className="shrink-0" /> {output.title}
         </Button>
       )}
       {document && (
         <Button variant="secondary" size="sm" className="self-start" onClick={actions.showFiles}>
-          📄 {document.name}
+          <FileText size={15} className="shrink-0" /> {document.name}
         </Button>
       )}
       <div className="flex items-center gap-3">
         <FeedbackButtons ws={ws} messageId={m.id} />
         {meta.kind === "chat" && m.content.length > 400 && (
-          <button type="button" className="text-xs text-muted underline" onClick={() => actions.saveAsOutput(m.content)}>
+          <button type="button" className="text-xs text-muted transition-colors hover:text-fg" onClick={() => actions.saveAsOutput(m.content)}>
             Save as output
           </button>
         )}
@@ -327,7 +340,7 @@ function MessageBubble({
               key={s.label}
               type="button"
               onClick={() => onSuggestion(s)}
-              className="rounded-full border border-line px-3 py-1.5 text-sm hover:bg-surface-2"
+              className="rounded-full border border-line px-3.5 py-2 text-sm text-fg-2 transition-colors hover:bg-surface-2 hover:text-fg"
             >
               {s.label}
             </button>
@@ -387,19 +400,16 @@ function MicButton({ onText }: { onText: (text: string) => void }) {
 
   return (
     <>
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        aria-label={listening ? "Stop voice input" : "Voice input"}
+      <IconButton
+        label={listening ? "Stop voice input" : "Voice input"}
         onClick={toggle}
-        className={cn(listening && "bg-red-500/15 text-red-600")}
+        className={cn(listening && "bg-red-500/20 text-red-300 hover:bg-red-500/30 hover:text-red-200")}
       >
-        🎙
-      </Button>
+        {listening ? <Square size={15} fill="currentColor" /> : <Mic size={18} />}
+      </IconButton>
       <button
         type="button"
-        className="rounded-md px-1.5 py-0.5 text-[11px] text-muted hover:bg-surface-2"
+        className="h-9 min-w-9 rounded-full px-2 text-xs font-medium text-muted transition-colors hover:bg-surface-2 hover:text-fg"
         onClick={() => setLang((l) => (l === "en-IN" ? "hi-IN" : "en-IN"))}
         aria-label="Voice language"
         title="Voice language"

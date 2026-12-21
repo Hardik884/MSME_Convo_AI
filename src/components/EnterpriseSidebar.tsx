@@ -1,5 +1,6 @@
 "use client";
 
+import { LibraryBig, Search, Settings, SquarePen } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -8,7 +9,7 @@ import { normalizeProfile, overallCompleteness } from "@/lib/profile";
 import { t } from "@/lib/strings";
 import type { Enterprise } from "@/lib/types";
 import { InstallButton } from "@/components/AppChrome";
-import { Button, cn, ErrorText, Input, Label, Progress, Sheet } from "@/components/ui";
+import { Button, cn, ErrorText, IconButton, Label, ProgressRing, Sheet } from "@/components/ui";
 
 export const ENTERPRISES_CHANGED = "enterprises:changed";
 
@@ -62,38 +63,43 @@ export function EnterpriseSidebar() {
         onListPage ? "flex w-full" : "hidden",
       )}
     >
-      <div className="flex items-center justify-between gap-2 px-4 pt-4">
-        <h1 className="mr-auto text-lg font-semibold">{t.enterprises}</h1>
+      <div className="flex items-center gap-1 py-3 pl-5 pr-3">
+        <span className="mr-auto truncate text-[17px] font-semibold tracking-tight">{t.appName}</span>
         <InstallButton />
-        <Button variant="ghost" size="sm" onClick={() => setSettingsOpen(true)} aria-label={t.settings}>
-          ⚙︎
-        </Button>
+        <IconButton label={t.settings} onClick={() => setSettingsOpen(true)}>
+          <Settings size={18} />
+        </IconButton>
       </div>
-      <div className="flex flex-col gap-2 p-4">
-        <Link href="/enterprises/new" className="rounded-xl bg-accent px-4 py-2.5 text-center text-sm font-medium text-white hover:bg-accent-strong">
-          + {t.newEnterprise}
-        </Link>
-        <Link
-          href="/enterprises/library"
-          className={cn(
-            "rounded-xl border border-line px-4 py-2 text-center text-sm font-medium hover:bg-surface-2",
-            pathname === "/enterprises/library" && "bg-surface-2",
-          )}
-        >
-          📚 {t.library}
-        </Link>
-        <Input placeholder={t.search} value={query} onChange={(e) => setQuery(e.target.value)} aria-label={t.search} />
+      <div className="flex flex-col gap-0.5 px-2">
+        <NavLink href="/enterprises/new" active={pathname === "/enterprises/new"} icon={<SquarePen size={18} />}>
+          {t.newEnterprise}
+        </NavLink>
+        <NavLink href="/enterprises/library" active={pathname === "/enterprises/library"} icon={<LibraryBig size={18} />}>
+          {t.library}
+        </NavLink>
+        <label className="flex items-center gap-3 rounded-xl px-3 text-fg-2 transition-colors focus-within:bg-surface-2 hover:bg-surface-2">
+          <Search size={18} className="shrink-0" />
+          <input
+            type="search"
+            placeholder={t.search}
+            aria-label={t.search}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            className="w-full bg-transparent py-2.5 text-base text-fg placeholder:text-fg-2 focus:outline-none md:text-[15px]"
+          />
+        </label>
       </div>
+      <h1 className="px-5 pb-2 pt-6 text-sm font-medium text-muted">{t.enterprises}</h1>
       <ErrorText>{error}</ErrorText>
       <nav className="flex-1 overflow-y-auto px-2 pb-4">
-        {items === null && <p className="px-2 text-sm text-muted">Loading…</p>}
+        {items === null && <p className="px-3 text-sm text-muted">Loading…</p>}
         {items?.length === 0 && (
-          <div className="flex flex-col gap-2 px-2">
+          <div className="flex flex-col items-start gap-3 px-3">
             <p className="text-sm text-muted">{t.noEnterprises}</p>
             <DemoButton onDone={load} />
           </div>
         )}
-        <ul className="flex flex-col gap-1">
+        <ul className="flex flex-col gap-0.5">
           {filtered.map((e) => {
             const active = pathname === `/enterprises/${e.id}`;
             const pct = overallCompleteness(normalizeProfile(e.profile));
@@ -101,19 +107,15 @@ export function EnterpriseSidebar() {
               <li key={e.id}>
                 <Link
                   href={`/enterprises/${e.id}`}
-                  className={cn("block rounded-xl px-3 py-2.5 hover:bg-surface-2", active && "bg-surface-2")}
+                  className={cn("flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-surface-2", active && "bg-surface-2")}
                 >
-                  <div className="flex items-baseline justify-between gap-2">
-                    <span className="truncate font-medium">{e.name}</span>
-                    <span className="shrink-0 text-xs text-muted">{timeAgo(e.last_activity_at)}</span>
-                  </div>
-                  <div className="truncate text-xs text-muted">
-                    {[e.sector, e.location].filter(Boolean).join(" · ") || "—"}
-                  </div>
-                  <div className="mt-1.5 flex items-center gap-2">
-                    <Progress value={pct} />
-                    <span className="shrink-0 text-[11px] text-muted">{pct}%</span>
-                  </div>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[15px] font-medium">{e.name}</span>
+                    <span className="block truncate text-[13px] text-muted">
+                      {[timeAgo(e.last_activity_at), e.sector, e.location].filter(Boolean).join(" · ")}
+                    </span>
+                  </span>
+                  <ProgressRing value={pct} label={`${pct}% ${t.profileComplete}`} />
                 </Link>
               </li>
             );
@@ -122,6 +124,22 @@ export function EnterpriseSidebar() {
       </nav>
       <OrgSettings open={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </aside>
+  );
+}
+
+function NavLink({ href, active, icon, children }: { href: string; active: boolean; icon: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <Link
+      href={href}
+      aria-current={active ? "page" : undefined}
+      className={cn(
+        "flex items-center gap-3 rounded-xl px-3 py-2.5 text-[15px] transition-colors hover:bg-surface-2",
+        active ? "bg-surface-2 text-fg" : "text-fg-2",
+      )}
+    >
+      <span className="shrink-0">{icon}</span>
+      {children}
+    </Link>
   );
 }
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ChevronDown, Plus } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { margin, monthLabel, NUMBER_FIELDS, profit, type NumberField } from "@/lib/numbers";
 import {
@@ -12,7 +13,7 @@ import {
   type RegistrationStatus,
 } from "@/lib/registrations";
 import { t } from "@/lib/strings";
-import { Button, Card, ErrorText, Input, Label, Sheet, Spinner, Textarea } from "@/components/ui";
+import { Button, Card, cn, ErrorText, Input, Label, Sheet, Spinner, Textarea } from "@/components/ui";
 import type { WorkspaceData } from "./useWorkspace";
 
 const inr = (n: number) => "₹" + Math.round(n).toLocaleString("en-IN");
@@ -20,9 +21,12 @@ const inr = (n: number) => "₹" + Math.round(n).toLocaleString("en-IN");
 function Collapsible({ title, summary, children }: { title: string; summary: string; children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   return (
-    <Card className="p-0">
+    <Card className="p-0!">
       <button type="button" onClick={() => setOpen((o) => !o)} className="flex w-full flex-col gap-1 p-4 text-left" aria-expanded={open}>
-        <span className="font-medium">{title}</span>
+        <span className="flex items-center justify-between gap-2 font-medium">
+          {title}
+          <ChevronDown size={17} className={cn("shrink-0 text-muted transition-transform", open && "rotate-180")} />
+        </span>
         <span className="text-xs text-muted">{summary}</span>
       </button>
       {open && <div className="flex flex-col gap-3 border-t border-line p-4">{children}</div>}
@@ -116,7 +120,7 @@ export function NumbersCard({ ws }: { ws: WorkspaceData }) {
     <Collapsible title={t.monthlyNumbers} summary={summary}>
       <p className="text-xs text-muted">{t.monthlyHelp}</p>
       <Button variant="secondary" size="sm" className="self-start" onClick={() => setEditing(new Date().toISOString().slice(0, 7))}>
-        + {t.addMonth}
+        <Plus size={14} /> {t.addMonth}
       </Button>
       {ws.numbers.length > 0 && (
         <div className="overflow-x-auto">

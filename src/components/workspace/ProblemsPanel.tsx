@@ -1,6 +1,7 @@
 "use client";
 
 import { t } from "@/lib/strings";
+import { ScanSearch } from "lucide-react";
 import type { Problem, ProblemStatus } from "@/lib/types";
 import { Badge, Button, Card } from "@/components/ui";
 import type { WorkspaceData } from "./useWorkspace";
@@ -25,7 +26,7 @@ export function ProblemsPanel({ ws, actions }: { ws: WorkspaceData; actions: Act
   return (
     <div className="flex flex-col gap-4">
       <Button variant="secondary" onClick={() => actions.findProblems(false)} disabled={!!actions.working}>
-        {actions.working ?? t.findProblems}
+        <ScanSearch size={16} /> {actions.working ?? t.findProblems}
       </Button>
       {ws.problems.length === 0 && (
         <p className="text-sm text-muted">

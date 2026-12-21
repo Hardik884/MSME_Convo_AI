@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import { ArrowLeft, Link as LinkIcon, Upload } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { FILE_ACCEPT } from "@/lib/file-types";
 import { t } from "@/lib/strings";
 import type { DocumentRow } from "@/lib/types";
-import { Button, ErrorText, Label, Spinner } from "@/components/ui";
+import { Button, ErrorText, Label, Select, Spinner } from "@/components/ui";
 import { deleteDocument, DocumentCard, LinkSheet, openDocument, uploadToStorage } from "@/components/documents";
 import { postJSON } from "@/components/workspace/useWorkspace";
 import { SHARED_ORG_ID } from "@/lib/workspace";
@@ -54,19 +55,18 @@ export function LibraryView() {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <header className="flex items-center gap-3 border-b border-line px-3 py-2.5 md:px-6">
-        <Link href="/enterprises" className="rounded-lg px-2 py-1 text-lg md:hidden" aria-label={t.enterprises}>
-          ←
+        <Link href="/enterprises" className="-ml-1 inline-flex size-10 items-center justify-center rounded-full hover:bg-surface-2 md:hidden" aria-label={t.enterprises}>
+          <ArrowLeft size={20} />
         </Link>
-        <h1 className="font-semibold">📚 {t.library}</h1>
+        <h1 className="py-1.5 text-[17px] font-semibold tracking-tight">{t.library}</h1>
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto p-3 md:p-6">
         <div className="mx-auto flex max-w-2xl flex-col gap-3">
           <p className="text-sm text-muted">{t.libraryHelp}</p>
           <div>
             <Label htmlFor="lib-cat">{t.libraryCategory}</Label>
-            <select
+            <Select
               id="lib-cat"
-              className="w-full rounded-xl border border-line bg-surface px-3 py-2.5 text-sm"
               value={category}
               onChange={(e) => setCategory(e.target.value)}
             >
@@ -75,14 +75,14 @@ export function LibraryView() {
                   {label}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
           <div className="grid grid-cols-2 gap-2">
             <Button variant="secondary" onClick={() => fileInput.current?.click()} disabled={!!working}>
-              + {t.uploadDocument}
+              <Upload size={16} className="shrink-0" /> {t.uploadDocument}
             </Button>
             <Button variant="secondary" onClick={() => setLinkOpen(true)} disabled={!!working}>
-              🔗 {t.addLink}
+              <LinkIcon size={16} className="shrink-0" /> {t.addLink}
             </Button>
           </div>
           {working && (

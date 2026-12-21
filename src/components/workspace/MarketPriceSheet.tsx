@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Check } from "lucide-react";
 import { t } from "@/lib/strings";
 import { Button, ErrorText, Input, Label, Sheet, Spinner } from "@/components/ui";
 import { postJSON, type WorkspaceData } from "./useWorkspace";
@@ -119,7 +120,9 @@ export function MarketPriceSheet({ ws, onClose }: { ws: WorkspaceData; onClose: 
                 </table>
               </div>
               {saved ? (
-                <p className="text-sm text-green-700 dark:text-green-400">✓ {t.savedToRecord}</p>
+                <p className="flex items-center gap-2 text-sm text-green-400">
+                  <Check size={16} /> {t.savedToRecord}
+                </p>
               ) : (
                 <Button variant="secondary" onClick={() => check(true)} disabled={busy}>
                   {t.saveToRecord}

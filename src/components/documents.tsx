@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { FileText, Link as LinkIcon } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { fileKind, MAX_FILE_BYTES, safeFileName } from "@/lib/file-types";
 import { t } from "@/lib/strings";
@@ -71,8 +72,9 @@ export function DocumentCard({
   return (
     <Card className="flex flex-col gap-2">
       <div className="flex items-start justify-between gap-2">
-        <span className="min-w-0 break-words font-medium">
-          {doc.source_url ? "🔗" : "📄"} {doc.name}
+        <span className="flex min-w-0 gap-2.5 font-medium">
+          {doc.source_url ? <LinkIcon size={17} className="mt-0.5 shrink-0 text-muted" /> : <FileText size={17} className="mt-0.5 shrink-0 text-muted" />}
+          <span className="min-w-0 break-words">{doc.name}</span>
         </span>
         {doc.status === "ready" && label && <Badge>{label}</Badge>}
         {doc.status === "processing" && <Badge tone="info">{t.documentReading}</Badge>}

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { OUTPUT_TYPES, type OutputType } from "@/lib/ai/schemas";
 import { t } from "@/lib/strings";
 import type { Message, Output } from "@/lib/types";
-import { Button, ErrorText, Label, Sheet, Spinner, Textarea } from "@/components/ui";
+import { Button, ErrorText, Label, Select, Sheet, Spinner, Textarea } from "@/components/ui";
 import { ENTERPRISES_CHANGED } from "@/components/EnterpriseSidebar";
 import { postJSON, type WorkspaceData } from "./useWorkspace";
 
@@ -126,9 +126,8 @@ export function OutcomeSheet({
       <div className="flex flex-col gap-3">
         <div>
           <Label htmlFor="oproblem">Problem</Label>
-          <select
+          <Select
             id="oproblem"
-            className="w-full rounded-xl border border-line bg-surface px-3 py-2.5 text-sm"
             value={problem}
             onChange={(e) => setProblem(e.target.value)}
           >
@@ -138,7 +137,7 @@ export function OutcomeSheet({
                 {p.title}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
         <div>
           <Label htmlFor="what">What was done and what happened?</Label>

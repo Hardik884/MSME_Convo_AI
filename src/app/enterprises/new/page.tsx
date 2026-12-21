@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ArrowLeft, Sparkles } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
@@ -53,11 +54,11 @@ export default function NewEnterprisePage() {
   return (
     <div className="flex-1 overflow-y-auto">
       <form onSubmit={submit} className="mx-auto flex max-w-xl flex-col gap-4 p-4 md:p-8">
-        <Link href="/enterprises" className="text-sm text-muted md:hidden">
-          ← {t.enterprises}
+        <Link href="/enterprises" className="inline-flex items-center gap-1.5 text-sm text-muted md:hidden">
+          <ArrowLeft size={16} /> {t.enterprises}
         </Link>
         <div>
-          <h1 className="text-2xl font-semibold">{t.newEnterprise}</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">{t.newEnterprise}</h1>
           <p className="mt-1 text-sm text-muted">{t.newEnterpriseHelp}</p>
         </div>
         <div>
@@ -85,8 +86,10 @@ export default function NewEnterprisePage() {
           <Label htmlFor="description">{t.descriptionLabel}</Label>
           <Textarea id="description" rows={4} placeholder={t.descriptionPlaceholder} value={form.description} onChange={set("description")} />
         </div>
-        <Card className="bg-surface-2">
-          <p className="font-medium">✦ {t.aiAssistTitle}</p>
+        <Card>
+          <p className="flex items-center gap-2.5 font-medium">
+            <Sparkles size={16} className="text-accent" /> {t.aiAssistTitle}
+          </p>
           <p className="mt-1 text-sm text-muted">{t.aiAssistBody}</p>
         </Card>
         <ErrorText>{error}</ErrorText>

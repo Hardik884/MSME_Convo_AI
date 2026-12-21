@@ -1,31 +1,19 @@
 @import "tailwindcss";
 
-@custom-variant dark (@media (prefers-color-scheme: dark));
+/* The app is always dark, so dark: styles always apply. */
+@custom-variant dark (&);
 
 :root {
-  --bg: #f7f7f5;
-  --surface: #ffffff;
-  --surface-2: #efefec;
-  --line: #e0e0dc;
-  --fg: #1b1c1e;
-  --fg-2: #45474c;
-  --muted: #8a8c92;
-  --accent: #2f5d8a;
-  --accent-strong: #244a6f;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #121314;
-    --surface: #1c1d1f;
-    --surface-2: #26282b;
-    --line: #34363a;
-    --fg: #ececec;
-    --fg-2: #c4c6ca;
-    --muted: #85878d;
-    --accent: #6d9fd1;
-    --accent-strong: #8ab4de;
-  }
+  color-scheme: dark;
+  --bg: #000000;
+  --surface: #0e0e10;
+  --surface-2: #1b1b1e;
+  --line: #26262a;
+  --fg: #f4f4f2;
+  --fg-2: #c6c6ca;
+  --muted: #8e8e96;
+  --accent: #8dbbeb;
+  --accent-strong: #b0d1f4;
 }
 
 @theme inline {
@@ -38,7 +26,7 @@
   --color-muted: var(--muted);
   --color-accent: var(--accent);
   --color-accent-strong: var(--accent-strong);
-  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+  --font-sans: var(--font-figtree), system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
 }
 
 html,
@@ -47,9 +35,29 @@ body {
   color: var(--fg);
 }
 
+::selection {
+  background: color-mix(in srgb, var(--accent) 35%, transparent);
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #34343a transparent;
+}
+
+button:not(:disabled),
+select {
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}
+
 /* Markdown rendered from AI replies and outputs */
 .prose-chat {
-  line-height: 1.55;
+  line-height: 1.65;
 }
 .prose-chat p {
   margin: 0.4em 0;
@@ -116,6 +124,16 @@ body {
     padding: 1.5rem;
     color: #000;
     background: #fff;
+  }
+  .print-area .prose-chat code {
+    background: #eee;
+  }
+  .print-area .prose-chat a {
+    color: #1d4f80;
+  }
+  .print-area .prose-chat th,
+  .print-area .prose-chat td {
+    border-color: #ccc;
   }
   .no-print {
     display: none !important;

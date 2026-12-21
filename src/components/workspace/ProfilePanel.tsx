@@ -1,10 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import { ChevronDown, Sparkles } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { fieldLabel, normalizeProfile, SECTION_INFO, SECTIONS, setField, type SectionKey } from "@/lib/profile";
 import { t } from "@/lib/strings";
-import { Button, Card, ErrorText, Progress, Textarea } from "@/components/ui";
+import { Button, Card, cn, ErrorText, Progress, Textarea } from "@/components/ui";
 import type { WorkspaceData } from "./useWorkspace";
 import type { Actions } from "./Workspace";
 import { NumbersCard, RegistrationsCard } from "./RecordCards";
@@ -26,8 +27,9 @@ export function ProfilePanel({ ws, actions }: { ws: WorkspaceData; actions: Acti
   return (
     <div className="flex flex-col gap-3">
       {ws.proposals.length > 0 && (
-        <Card className="flex items-center justify-between gap-2 border-accent/40 bg-accent/10">
-          <span className="text-sm font-medium">✦ {t.proposalsPending(ws.proposals.length)}</span>
+        <Card className="flex items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-2.5 text-sm font-medium">
+            <Sparkles size={16} className="shrink-0 text-accent" /> {t.proposalsPending(ws.proposals.length)}</span>
           <Button size="sm" onClick={actions.openProposals}>
             {t.review}
           </Button>
@@ -73,11 +75,14 @@ function SectionCard({
   const facts = ws.facts.filter((f) => f.section === section);
 
   return (
-    <Card className="p-0">
+    <Card className="p-0!">
       <button type="button" onClick={onToggle} className="flex w-full flex-col gap-1.5 p-4 text-left" aria-expanded={open}>
         <div className="flex items-center justify-between gap-2">
           <span className="font-medium">{info.title}</span>
-          <span className="text-xs text-muted">{data.completeness}%</span>
+          <span className="flex items-center gap-2 text-xs text-muted">
+            {data.completeness}%
+            <ChevronDown size={17} className={cn("shrink-0 transition-transform", open && "rotate-180")} />
+          </span>
         </div>
         <Progress value={data.completeness} />
         <span className="text-xs text-muted">{info.question}</span>

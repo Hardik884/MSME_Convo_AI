@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ArrowLeft, FileText } from "lucide-react";
 import { useParams } from "next/navigation";
 import { useRef, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
@@ -199,18 +200,20 @@ export function Workspace() {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <header className="flex items-center gap-3 border-b border-line px-3 py-2.5 md:px-6">
-        <Link href="/enterprises" className="rounded-lg px-2 py-1 text-lg md:hidden" aria-label={t.enterprises}>
-          ←
+        <Link href="/enterprises" className="-ml-1 inline-flex size-10 items-center justify-center rounded-full hover:bg-surface-2 md:hidden" aria-label={t.enterprises}>
+          <ArrowLeft size={20} />
         </Link>
         <div className="min-w-0 flex-1">
-          <h1 className="truncate font-semibold">{ws.enterprise?.name ?? "…"}</h1>
+          <h1 className="truncate text-[17px] font-semibold tracking-tight">{ws.enterprise?.name ?? "…"}</h1>
           <p className="truncate text-xs text-muted">
-            {t.workspace}
-            {ws.enterprise?.location ? ` · ${ws.enterprise.location}` : ""} · {pct}% {t.profileComplete}
+            {ws.enterprise?.location ? `${ws.enterprise.location} · ` : ""}
+            {pct}% {t.profileComplete}
           </p>
         </div>
         <Button variant="secondary" size="sm" onClick={() => actions.makeSummary()} disabled={!!working}>
-          {t.summary}
+          <FileText size={15} />
+          <span className="hidden sm:inline">{t.summary}</span>
+          <span className="sm:hidden">{t.summaryShort}</span>
         </Button>
       </header>
 
@@ -320,8 +323,8 @@ function TabButton({ active, onClick, children }: { active: boolean; onClick: ()
       type="button"
       onClick={onClick}
       className={cn(
-        "flex-1 whitespace-nowrap border-b-2 px-2 py-2.5 text-sm font-medium",
-        active ? "border-accent text-fg" : "border-transparent text-muted hover:text-fg",
+        "flex-1 whitespace-nowrap border-b-2 px-2 py-3 text-sm font-medium transition-colors",
+        active ? "border-fg text-fg" : "border-transparent text-muted hover:text-fg",
       )}
     >
       {children}

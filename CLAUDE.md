@@ -26,7 +26,8 @@ constraints_opportunities.
   vars (`AI_PROVIDER=gemini|groq`, `AI_MODEL`, `AI_EMBED_MODEL`).
 - Mobile-first UI (field staff use low-cost Android phones on slow networks). Tailwind with
   small in-house components in `src/components/ui.tsx` (no heavy client libraries).
-  Dark and light mode follow the system setting.
+  Always dark: true-black theme (tokens in `src/app/globals.css`), Figtree font, `lucide-react`
+  icons (no emoji as icons).
 - Simple English in the UI; all UI strings live in `src/lib/strings.ts` (Hindi/Marathi later).
 - Never store secrets in code. Use `.env.local`; `.env.example` documents every variable.
 - Every AI-proposed change to the enterprise profile must be reviewed (accept/edit/reject)
