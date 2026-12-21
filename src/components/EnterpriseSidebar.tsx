@@ -9,9 +9,8 @@ import { normalizeProfile, overallCompleteness } from "@/lib/profile";
 import { t } from "@/lib/strings";
 import type { Enterprise } from "@/lib/types";
 import { useReloadOnChange } from "@/lib/team-sync";
-import { InstallButton } from "@/components/AppChrome";
-import { TeamSettings } from "@/components/Team";
-import { Button, cn, ErrorText, IconButton, Label, ProgressRing, Sheet } from "@/components/ui";
+import { TeamSettings, useTeam } from "@/components/Team";
+import { cn, ErrorText, IconButton, ProgressRing, Sheet } from "@/components/ui";
 
 export const ENTERPRISES_CHANGED = "enterprises:changed";
 
@@ -26,6 +25,7 @@ export function timeAgo(iso: string): string {
 
 export function EnterpriseSidebar() {
   const pathname = usePathname();
+  const { waiting } = useTeam();
   const [items, setItems] = useState<Enterprise[] | null>(null);
   const [query, setQuery] = useState("");
   const [error, setError] = useState("");
@@ -68,9 +68,13 @@ export function EnterpriseSidebar() {
     >
       <div className="flex items-center gap-1 py-3 pl-5 pr-3">
         <span className="mr-auto truncate text-[17px] font-semibold tracking-tight">{t.appName}</span>
-        <InstallButton />
-        <IconButton label={t.settings} onClick={() => setSettingsOpen(true)}>
+        <IconButton
+          label={waiting.length ? `${t.settings}: ${t.waitingPeople(waiting.length)}` : t.settings}
+          onClick={() => setSettingsOpen(true)}
+          className="relative"
+        >
           <Settings size={18} />
+          {waiting.length > 0 && <span className="absolute right-1.5 top-1.5 size-2 rounded-full bg-accent" aria-hidden />}
         </IconButton>
       </div>
       <div className="flex flex-col gap-0.5 px-2">
@@ -100,10 +104,7 @@ export function EnterpriseSidebar() {
       <nav className="flex-1 overflow-y-auto px-2 pb-4">
         {items === null && <p className="px-3 text-sm text-muted">Loading…</p>}
         {items?.length === 0 && (
-          <div className="flex flex-col items-start gap-3 px-3">
-            <p className="text-sm text-muted">{t.noEnterprises}</p>
-            <DemoButton onDone={load} />
-          </div>
+          <p className="px-3 text-sm text-muted">{t.noEnterprises}</p>
         )}
         <ul className="flex flex-col gap-0.5">
           {filtered.map((e) => {
@@ -154,37 +155,7 @@ function OrgSettings({ open, onClose }: { open: boolean; onClose: () => void }) 
     <Sheet open={open} onClose={onClose} title={t.settings}>
       <div className="flex flex-col gap-6 text-sm">
         <TeamSettings />
-        <div>
-          <Label>{t.demoData}</Label>
-          <DemoButton
-            onDone={() => {
-              window.dispatchEvent(new Event(ENTERPRISES_CHANGED));
-              onClose();
-            }}
-          />
-        </div>
       </div>
     </Sheet>
-  );
-}
-
-function DemoButton({ onDone }: { onDone: () => void }) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  async function seed() {
-    setBusy(true);
-    setError("");
-    const { error } = await supabaseBrowser().rpc("seed_demo_enterprises");
-    setBusy(false);
-    if (error) return setError(error.message);
-    onDone();
-  }
-  return (
-    <>
-      <Button variant="secondary" size="sm" onClick={seed} disabled={busy}>
-        {busy ? t.creating : t.addDemo}
-      </Button>
-      <ErrorText>{error}</ErrorText>
-    </>
   );
 }

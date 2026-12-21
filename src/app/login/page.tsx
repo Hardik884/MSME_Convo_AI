@@ -8,7 +8,7 @@ import { Button, ErrorText, IconButton, Input, Label, Spinner } from "@/componen
 
 export default function LoginPage() {
   const [mode, setMode] = useState<"in" | "up">("in");
-  const [form, setForm] = useState({ name: "", email: "", password: "", code: "" });
+  const [form, setForm] = useState({ name: "", email: "", password: "" });
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -28,7 +28,7 @@ export default function LoginPage() {
       ? await auth.signUp({
           email,
           password: form.password,
-          options: { data: { name: form.name.trim(), team_code: form.code.trim() } },
+          options: { data: { name: form.name.trim() } },
         })
       : await auth.signInWithPassword({ email, password: form.password });
     if (error) {
@@ -84,13 +84,6 @@ export default function LoginPage() {
             </div>
             {isNew && <p className="mt-1.5 text-xs text-muted">{t.passwordHelp}</p>}
           </div>
-          {isNew && (
-            <div>
-              <Label htmlFor="code">{t.teamCode}</Label>
-              <Input id="code" required autoComplete="off" value={form.code} onChange={set("code")} className="uppercase tracking-widest" />
-              <p className="mt-1.5 text-xs text-muted">{t.teamCodeHelp}</p>
-            </div>
-          )}
           <ErrorText>{error}</ErrorText>
           {notice && <p className="rounded-xl bg-surface-2 px-3 py-2 text-sm">{notice}</p>}
           <Button type="submit" disabled={busy} className="mt-2 py-3">

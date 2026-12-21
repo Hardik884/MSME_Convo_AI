@@ -32,8 +32,9 @@ constraints_opportunities.
 - Never store secrets in code. Use `.env.local`; `.env.example` documents every variable.
 - Every AI-proposed change to the enterprise profile must be reviewed (accept/edit/reject)
   by the user before it is saved.
-- Sign-in is email + password. Everyone who joins with the team code is in one team
-  (`SHARED_ORG_ID` in `src/lib/workspace.ts`) and sees the same enterprises and chats. Access is
+- Sign-in is email + password. There is one team (`SHARED_ORG_ID` in
+  `src/lib/workspace.ts`): the first account is the owner and approves everyone else in Settings.
+  Members see the same enterprises and chats. Access is
   enforced by Row Level Security (`20261221000000_team_login.sql`); API routes start with
   `requireMember()`.
 - Screens stay in sync: database triggers send a small note to the team's private Realtime

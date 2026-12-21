@@ -3,6 +3,9 @@ import Link from "next/link";
 import { t } from "@/lib/strings";
 
 // On mobile the sidebar fills the screen on this route; on desktop this shows beside it.
+// Waits for the signed-in team to load in the browser, so it cannot appear instantly.
+export const instant = false;
+
 export default function EnterprisesPage() {
   return (
     <div className="hidden flex-1 flex-col items-center justify-center gap-7 p-8 text-center md:flex">

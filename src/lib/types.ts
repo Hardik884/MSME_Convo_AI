@@ -39,6 +39,8 @@ export type Message = {
 
 export type Member = { user_id: string; role: "owner" | "admin" | "member"; name: string | null; email: string | null };
 
+export type JoinRequest = Pick<Member, "user_id" | "name" | "email">;
+
 export type Fact = {
   id: string;
   enterprise_id: string;

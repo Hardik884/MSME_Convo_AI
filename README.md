@@ -60,7 +60,7 @@ Aspirations, Constraints & opportunities**.
 2. Open `supabase/migrations/20261218000000_init.sql` from this project, copy all of it,
    paste it in, and click **Run**. You should see "Success".
 3. Choose **New query** again and do the same with
-   `supabase/migrations/20261218010000_demo_data.sql` (adds the "demo enterprises" button's data).
+   `supabase/migrations/20261218010000_demo_data.sql` (older sample data; a later file removes it, but the files must run in order).
 4. Do the same once more with `supabase/migrations/20261219000000_documents.sql`
    (document uploads, team library, web links: tables, search, and the private `documents` storage bucket).
 5. Then `supabase/migrations/20261219010000_learning_and_numbers.sql`
@@ -68,12 +68,13 @@ Aspirations, Constraints & opportunities**.
 6. Then `supabase/migrations/20261220000000_shared_workspace.sql` (one shared workspace).
 7. Then `supabase/migrations/20261220010000_api_grants.sql`
    (lets the app reach the tables; newer Supabase projects need this).
-8. And finally `supabase/migrations/20261221000000_team_login.sql`
-   (sign-in, team code, live updates; only team members can see anything).
-9. Go to **Authentication → Sign In / Providers → Email** and turn **Confirm email** off. The free
-   plan sends only a few emails an hour, so people could get stuck waiting for one. The team code
-   is what decides who gets in.
-10. Get your team code: in **SQL Editor**, run `select join_code from organisations;`
+8. Then `supabase/migrations/20261221000000_team_login.sql`
+   (sign-in, live updates; only team members can see anything).
+9. And finally `supabase/migrations/20261222000000_owner_approval.sql`
+   (the owner approves new people; no team code).
+10. Go to **Authentication → Sign In / Providers → Email** and turn **Confirm email** off. The free
+   plan sends only a few emails an hour, so people could get stuck waiting for one. The
+   owner's approval is what decides who gets in.
 
 ### 3. Run it on your computer
 You need Node.js 20 or newer.
@@ -92,22 +93,15 @@ Open `.env.local` and fill in:
 npm run dev
 ```
 
-Open http://localhost:3000, choose **Create account**, and enter the team code from step 2.10.
-Create your own account first: the first person to join becomes the team's owner.
-To explore quickly, click **Add 3 demo enterprises** (Sunita Herbal, Handloom Unit, Shakti Foods).
-You can also find it later in **Settings** (the gear).
+Open http://localhost:3000, and choose **Create account**.
+**Do this yourself, first:** the first account becomes the team's owner.
 
 ### 4. Deploy to Vercel (free)
 1. Push this project to GitHub.
 2. At https://vercel.com, choose **Add New → Project**, import the repository, and keep the defaults.
 3. Under **Environment Variables**, add the same values as in `.env.local`.
 4. Click **Deploy**. When it finishes, open your URL (e.g. `https://msme-conversational-ai.vercel.app`)
-   and share it with your team, together with the team code.
-
-### 5. Install on phones
-Open the app's URL in **Chrome on Android**. Tap **Install app** at the top of the enterprise list,
-or use Chrome's menu, then **Add to Home screen**. It opens full-screen like a normal app.
-On iPhone, open it in Safari, tap **Share**, then **Add to Home Screen**.
+   and create your own account before sharing the link: the first account becomes the owner.
 
 ## Working as a team
 Everyone signs in with their own email and password, and shares **one workspace**: the same
@@ -117,13 +111,13 @@ enterprises, chats, team library, numbers and results.
   within a second or two, with their name on it. Profile, problems, outputs and files update too.
 - **Team progress** (in the side menu) shows every enterprise: its stage, profile %, open problems,
   outputs, results, and who last wrote.
-- **Adding people.** Open **Settings** (the gear), copy the **team code**, and send it with the app's
-  link. They choose **Create account** and enter the code. Without the code an account sees nothing.
-- **Removing people.** The first person to join is the **owner**. The owner can remove someone in
-  Settings. They lose access straight away and the team code changes, so the old one stops working.
+- **Adding people.** The first person to create an account is the **owner**. Send others the app's
+  link; they choose **Create account** and wait. A dot appears on the owner's **Settings** (the
+  gear), where they tap **Approve**. Until then the new account sees nothing.
+- **Removing people.** The owner can remove someone in Settings. They lose access straight away.
 - **Forgotten password.** The app has no reset emails yet (they need an email service). In Supabase,
-  open **Authentication → Users**, delete that user, and let them create an account again with the
-  team code. Their chats and records stay, but their name no longer shows on older messages. If it
+  open **Authentication → Users**, delete that user, and let them create an account again and
+  approve it. Their chats and records stay, but their name no longer shows on older messages. If it
   is the owner's account, ask a developer to make someone else owner first.
 
 ## Switching AI models later
@@ -149,7 +143,7 @@ npm run build      # production build
 Project layout:
 
 ```
-supabase/migrations/      database schema, access rules, demo data, team sign-in
+supabase/migrations/      database schema, access rules, team sign-in and approval
 src/proxy.ts              sends signed-out people to the sign-in page
 src/lib/workspace.ts      the team id everyone belongs to
 src/lib/team-sync.ts      live updates between teammates
@@ -164,7 +158,6 @@ src/lib/registrations.ts  registrations checklist
 src/lib/market.ts         mandi prices from data.gov.in
 src/lib/doc-text.ts       reads Word / Excel / PowerPoint files; splits text into passages
 src/lib/research.ts       Tavily web search with caching
-src/app/manifest.ts       installable app (PWA) settings
 src/app/api/...           chat (streaming), documents, problems, solutions, outputs, outcomes, summary
 src/components/workspace  chat, profile, problems, outputs, files UI
 src/lib/strings.ts        all UI text (for Hindi/Marathi later)
@@ -173,15 +166,13 @@ src/lib/strings.ts        all UI text (for Hindi/Marathi later)
 ## Troubleshooting
 - **"The free AI quota is busy"**: the Gemini free tier allows a limited number of requests per
   minute. Wait a minute, or set `AI_PROVIDER=groq`.
-- **"Add demo enterprises" shows an error**: run the second SQL file (setup step 2.3).
 - **Uploading a document shows "Bucket not found"** or a permission error: run the third SQL file
   (setup step 2.4).
 - **Monthly numbers, registrations or 👍/👎 don't save**: run the fourth SQL file (setup step 2.5).
 - **"Row-level security" or "permission denied" errors, or the enterprise list stays empty**:
-  run the last three SQL files in order (setup steps 2.6 to 2.8).
-- **"Enter your team code" keeps appearing**: the code was wrong or has changed. Get the current one
-  from a teammate's Settings.
-- **"Account created. Open the link we emailed you"**: *Confirm email* is still on (setup step 2.9).
+  run the last four SQL files in order (setup steps 2.6 to 2.9).
+- **"Waiting for approval" keeps showing**: the owner has to open **Settings** and tap **Approve**.
+- **"Account created. Open the link we emailed you"**: *Confirm email* is still on (setup step 2.10).
 - **A teammate's messages only show after a refresh**: check that step 2.8 ran without errors.
 - **"Market prices need DATA_GOV_API_KEY"**: add the free key from data.gov.in (setup step 1.5).
 - **A web link says "could not be read"**: Instagram and Google Maps often block reading. Use the

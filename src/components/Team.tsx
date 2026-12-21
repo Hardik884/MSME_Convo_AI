@@ -1,14 +1,15 @@
 "use client";
 
-import { Check, Copy, LogOut } from "lucide-react";
+import { LogOut } from "lucide-react";
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { goTo, supabaseBrowser } from "@/lib/supabase/client";
 import { announceChange, type TeamChange, useReloadOnChange } from "@/lib/team-sync";
 import { t } from "@/lib/strings";
-import type { Member } from "@/lib/types";
-import { Button, ErrorText, Input, Label, Spinner } from "@/components/ui";
+import type { JoinRequest, Member } from "@/lib/types";
+import { Button, ErrorText, Label, Spinner } from "@/components/ui";
 
-type Team = { me: string; orgId: string; code: string; members: Member[] };
+/** `waiting` is empty for everyone except the owner, who approves new people. */
+type Team = { me: string; orgId: string; members: Member[]; waiting: JoinRequest[] };
 
 const TeamContext = createContext<Team | null>(null);
 
@@ -25,7 +26,7 @@ async function signOut() {
 
 /** Loads the signed-in person's team and keeps every open screen in sync with it. */
 export function TeamProvider({ children }: { children: React.ReactNode }) {
-  const [team, setTeam] = useState<Team | "none" | null>(null);
+  const [team, setTeam] = useState<Team | "waiting" | "none" | null>(null);
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
@@ -33,23 +34,26 @@ export function TeamProvider({ children }: { children: React.ReactNode }) {
     const { data: s } = await db.auth.getSession();
     const me = s.session?.user.id;
     if (!me) return goTo("/login");
-    const [org, members] = await Promise.all([
-      db.from("organisations").select("id, join_code").limit(1).maybeSingle(),
+    const [org, members, requests] = await Promise.all([
+      db.from("organisations").select("id").limit(1).maybeSingle(),
       db.from("members").select("user_id, role, name, email").order("created_at"),
+      db.from("join_requests").select("user_id, name, email").order("created_at"),
     ]);
-    const failed = org.error ?? members.error;
+    const failed = org.error ?? members.error ?? requests.error;
     if (failed) return setError(failed.message);
     setError("");
-    setTeam(org.data ? { me, orgId: org.data.id, code: org.data.join_code, members: (members.data ?? []) as Member[] } : "none");
+    const waiting = (requests.data ?? []) as JoinRequest[];
+    if (org.data) setTeam({ me, orgId: org.data.id, members: (members.data ?? []) as Member[], waiting });
+    else setTeam(waiting.length ? "waiting" : "none");
   }, []);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- loading data on mount
     load();
   }, [load]);
-  useReloadOnChange(["members"], load);
+  useReloadOnChange(["members", "join_requests"], load);
 
-  const orgId = team && team !== "none" ? team.orgId : null;
+  const orgId = team && typeof team === "object" ? team.orgId : null;
   useEffect(() => {
     if (!orgId) return;
     const db = supabaseBrowser();
@@ -71,7 +75,7 @@ export function TeamProvider({ children }: { children: React.ReactNode }) {
     };
   }, [orgId]);
 
-  if (team === "none") return <JoinTeam onJoined={load} />;
+  if (team === "none" || team === "waiting") return <WaitingRoom asked={team === "waiting"} reload={load} />;
   if (!team) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6">
@@ -91,111 +95,111 @@ export function TeamProvider({ children }: { children: React.ReactNode }) {
   return <TeamContext value={team}>{children}</TeamContext>;
 }
 
-/** Shown when an account exists but is not in the team yet (wrong code at sign-up, or removed). */
-function JoinTeam({ onJoined }: { onJoined: () => Promise<void> }) {
-  const [code, setCode] = useState("");
+/** Shown until the owner approves the account. Opens the app by itself once approved. */
+function WaitingRoom({ asked, reload }: { asked: boolean; reload: () => Promise<void> }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
+  useEffect(() => {
+    const timer = setInterval(() => document.visibilityState === "visible" && void reload(), 8000);
+    return () => clearInterval(timer);
+  }, [reload]);
+
+  async function ask() {
     setBusy(true);
-    setError("");
-    const { data, error } = await supabaseBrowser().rpc("join_team", { p_code: code });
-    if (error) setError(error.message);
-    else if (!data) setError(t.wrongTeamCode);
-    else await onJoined();
+    const { error } = await supabaseBrowser().rpc("request_to_join");
+    setError(error?.message ?? "");
+    await reload();
     setBusy(false);
   }
 
   return (
     <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center p-6">
-      <h1 className="text-center text-3xl font-medium tracking-tight">{t.joinTitle}</h1>
-      <p className="mt-2 text-center text-muted">{t.joinHelp}</p>
-      <form onSubmit={submit} className="mt-8 flex flex-col gap-4">
-        <div>
-          <Label htmlFor="join-code">{t.teamCode}</Label>
-          <Input
-            id="join-code"
-            required
-            autoComplete="off"
-            value={code}
-            onChange={(e) => setCode(e.target.value)}
-            className="uppercase tracking-widest"
-          />
-        </div>
+      <h1 className="text-center text-3xl font-medium tracking-tight">{asked ? t.waitingTitle : t.notInTeamTitle}</h1>
+      <p className="mt-2 text-center text-muted">{asked ? t.waitingHelp : t.notInTeamHelp}</p>
+      <div className="mt-8 flex flex-col gap-4">
         <ErrorText>{error}</ErrorText>
-        <Button type="submit" disabled={busy} className="py-3">
-          {busy ? <Spinner /> : t.joinTeam}
-        </Button>
-        <Button type="button" variant="ghost" onClick={signOut}>
+        {!asked && (
+          <Button disabled={busy} className="py-3" onClick={ask}>
+            {busy ? <Spinner /> : t.askToJoin}
+          </Button>
+        )}
+        <Button variant={asked ? "secondary" : "ghost"} onClick={signOut}>
           {t.signOut}
         </Button>
-      </form>
+      </div>
     </main>
   );
 }
 
-/** Team part of the Settings sheet: who is in, the code to invite others, sign out. */
+/** Team part of the Settings sheet: who is waiting, who is in, sign out. */
 export function TeamSettings() {
-  const { me, code, members } = useTeam();
-  const [copied, setCopied] = useState(false);
+  const { me, members, waiting } = useTeam();
   const [error, setError] = useState("");
   const isOwner = members.some((m) => m.user_id === me && m.role === "owner");
 
-  async function remove(m: Member) {
-    if (!confirm(t.confirmRemoveMember(m.name ?? t.teamMember))) return;
-    const { error } = await supabaseBrowser().rpc("remove_member", { p_user: m.user_id });
+  async function run(rpc: string, args: Record<string, unknown>) {
+    const { error } = await supabaseBrowser().rpc(rpc, args);
     setError(error?.message ?? "");
-    announceChange({ table: "members", op: "DELETE", id: null, enterprise_id: null });
+    announceChange({ table: "members", op: "UPDATE", id: null, enterprise_id: null });
   }
 
   return (
     <>
-      <div>
-        <Label>{t.teamCode}</Label>
-        <div className="flex items-center gap-3">
-          <span className="text-lg font-semibold tracking-widest">{code}</span>
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={async () => {
-              await navigator.clipboard.writeText(code);
-              setCopied(true);
-              setTimeout(() => setCopied(false), 1500);
-            }}
-          >
-            {copied ? <Check size={14} /> : <Copy size={14} />} {copied ? t.copied : t.copy}
-          </Button>
+      {waiting.length > 0 && (
+        <div>
+          <Label>{t.waitingPeople(waiting.length)}</Label>
+          <ul className="divide-y divide-line rounded-2xl border border-line">
+            {waiting.map((w) => (
+              <PersonRow key={w.user_id} name={w.name} email={w.email}>
+                <Button size="sm" variant="ghost" onClick={() => run("answer_join_request", { p_user: w.user_id, p_approve: false })}>
+                  {t.decline}
+                </Button>
+                <Button size="sm" onClick={() => run("answer_join_request", { p_user: w.user_id, p_approve: true })}>
+                  {t.approve}
+                </Button>
+              </PersonRow>
+            ))}
+          </ul>
+          <p className="mt-1.5 text-muted">{t.approveHelp}</p>
         </div>
-        <p className="mt-1.5 text-muted">{t.shareCodeHelp}</p>
-      </div>
+      )}
       <div>
         <Label>{t.teamMembers(members.length)}</Label>
         <ul className="divide-y divide-line rounded-2xl border border-line">
           {members.map((m) => (
-            <li key={m.user_id} className="flex items-center gap-3 px-4 py-2.5">
-              <span className="min-w-0 flex-1">
-                <span className="block truncate font-medium">
-                  {m.name}
-                  {m.user_id === me && <span className="font-normal text-muted"> ({t.you})</span>}
-                </span>
-                <span className="block truncate text-xs text-muted">{m.email}</span>
-              </span>
+            <PersonRow key={m.user_id} name={m.user_id === me ? `${m.name} (${t.you})` : m.name} email={m.email}>
               {m.role === "owner" && <span className="text-xs text-muted">{t.owner}</span>}
               {isOwner && m.user_id !== me && (
-                <Button size="sm" variant="ghost" onClick={() => remove(m)}>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => confirm(t.confirmRemoveMember(m.name ?? t.teamMember)) && run("remove_member", { p_user: m.user_id })}
+                >
                   {t.remove}
                 </Button>
               )}
-            </li>
+            </PersonRow>
           ))}
         </ul>
+        {isOwner && <p className="mt-1.5 text-muted">{t.addPeopleHelp}</p>}
       </div>
       <ErrorText>{error}</ErrorText>
       <Button variant="secondary" size="sm" className="self-start" onClick={signOut}>
         <LogOut size={14} /> {t.signOut}
       </Button>
     </>
+  );
+}
+
+function PersonRow({ name, email, children }: { name: string | null; email: string | null; children: React.ReactNode }) {
+  return (
+    <li className="flex items-center gap-2 px-4 py-2.5">
+      <span className="min-w-0 flex-1">
+        <span className="block truncate font-medium">{name}</span>
+        <span className="block truncate text-xs text-muted">{email}</span>
+      </span>
+      {children}
+    </li>
   );
 }
