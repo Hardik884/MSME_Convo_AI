@@ -9,7 +9,7 @@ import { normalizeProfile, overallCompleteness } from "@/lib/profile";
 import { t } from "@/lib/strings";
 import type { Enterprise } from "@/lib/types";
 import { useReloadOnChange } from "@/lib/team-sync";
-import { TeamSettings, useTeam } from "@/components/Team";
+import { TeamSettings } from "@/components/Team";
 import { cn, ErrorText, IconButton, ProgressRing, Sheet } from "@/components/ui";
 
 export const ENTERPRISES_CHANGED = "enterprises:changed";
@@ -25,7 +25,6 @@ export function timeAgo(iso: string): string {
 
 export function EnterpriseSidebar() {
   const pathname = usePathname();
-  const { waiting } = useTeam();
   const [items, setItems] = useState<Enterprise[] | null>(null);
   const [query, setQuery] = useState("");
   const [error, setError] = useState("");
@@ -68,13 +67,8 @@ export function EnterpriseSidebar() {
     >
       <div className="flex items-center gap-1 py-3 pl-5 pr-3">
         <span className="mr-auto truncate text-[17px] font-semibold tracking-tight">{t.appName}</span>
-        <IconButton
-          label={waiting.length ? `${t.settings}: ${t.waitingPeople(waiting.length)}` : t.settings}
-          onClick={() => setSettingsOpen(true)}
-          className="relative"
-        >
+        <IconButton label={t.settings} onClick={() => setSettingsOpen(true)}>
           <Settings size={18} />
-          {waiting.length > 0 && <span className="absolute right-1.5 top-1.5 size-2 rounded-full bg-accent" aria-hidden />}
         </IconButton>
       </div>
       <div className="flex flex-col gap-0.5 px-2">

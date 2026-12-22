@@ -1,3 +1,3 @@
-// The one team that everyone belongs to once the owner approves them (see
-// supabase/migrations/20261222000000_owner_approval.sql).
+// The one team that every account joins when it is created (see
+// supabase/migrations/20261223000000_open_sign_up.sql).
 export const SHARED_ORG_ID = "00000000-0000-0000-0000-000000000001";

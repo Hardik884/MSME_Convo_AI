@@ -70,11 +70,11 @@ Aspirations, Constraints & opportunities**.
    (lets the app reach the tables; newer Supabase projects need this).
 8. Then `supabase/migrations/20261221000000_team_login.sql`
    (sign-in, live updates; only team members can see anything).
-9. And finally `supabase/migrations/20261222000000_owner_approval.sql`
-   (the owner approves new people; no team code).
-10. Go to **Authentication → Sign In / Providers → Email** and turn **Confirm email** off. The free
-   plan sends only a few emails an hour, so people could get stuck waiting for one. The
-   owner's approval is what decides who gets in.
+9. Then `supabase/migrations/20261222000000_owner_approval.sql`.
+10. And finally `supabase/migrations/20261223000000_open_sign_up.sql`
+   (anyone who creates an account is in the team).
+11. Go to **Authentication → Sign In / Providers → Email** and turn **Confirm email** off. The free
+   plan sends only a few emails an hour, so people could get stuck waiting for one.
 
 ### 3. Run it on your computer
 You need Node.js 20 or newer.
@@ -94,14 +94,14 @@ npm run dev
 ```
 
 Open http://localhost:3000, and choose **Create account**.
-**Do this yourself, first:** the first account becomes the team's owner.
+The first account is marked as the team's owner.
 
 ### 4. Deploy to Vercel (free)
 1. Push this project to GitHub.
 2. At https://vercel.com, choose **Add New → Project**, import the repository, and keep the defaults.
 3. Under **Environment Variables**, add the same values as in `.env.local`.
 4. Click **Deploy**. When it finishes, open your URL (e.g. `https://msme-conversational-ai.vercel.app`)
-   and create your own account before sharing the link: the first account becomes the owner.
+   and share it only with your team: anyone with the link can create an account and see everything.
 
 ## Working as a team
 Everyone signs in with their own email and password, and shares **one workspace**: the same
@@ -111,14 +111,13 @@ enterprises, chats, team library, numbers and results.
   within a second or two, with their name on it. Profile, problems, outputs and files update too.
 - **Team progress** (in the side menu) shows every enterprise: its stage, profile %, open problems,
   outputs, results, and who last wrote.
-- **Adding people.** The first person to create an account is the **owner**. Send others the app's
-  link; they choose **Create account** and wait. A dot appears on the owner's **Settings** (the
-  gear), where they tap **Approve**. Until then the new account sees nothing.
-- **Removing people.** The owner can remove someone in Settings. They lose access straight away.
+- **Adding people.** Send them the app's link; they choose **Create account** and are in straight
+  away. **Keep the link inside the team:** anyone who has it can create an account and read and
+  change all your enterprises. To lock someone out, delete their user in Supabase
+  (**Authentication → Users**), though they could create a new account with the link.
 - **Forgotten password.** The app has no reset emails yet (they need an email service). In Supabase,
-  open **Authentication → Users**, delete that user, and let them create an account again and
-  approve it. Their chats and records stay, but their name no longer shows on older messages. If it
-  is the owner's account, ask a developer to make someone else owner first.
+  open **Authentication → Users**, delete that user, and let them create an account again.
+  Their chats and records stay, but their name no longer shows on older messages.
 
 ## Switching AI models later
 All AI calls go through `src/lib/ai/provider.ts`:
@@ -143,7 +142,7 @@ npm run build      # production build
 Project layout:
 
 ```
-supabase/migrations/      database schema, access rules, team sign-in and approval
+supabase/migrations/      database schema, access rules, team sign-in
 src/proxy.ts              sends signed-out people to the sign-in page
 src/lib/workspace.ts      the team id everyone belongs to
 src/lib/team-sync.ts      live updates between teammates
@@ -170,9 +169,8 @@ src/lib/strings.ts        all UI text (for Hindi/Marathi later)
   (setup step 2.4).
 - **Monthly numbers, registrations or 👍/👎 don't save**: run the fourth SQL file (setup step 2.5).
 - **"Row-level security" or "permission denied" errors, or the enterprise list stays empty**:
-  run the last four SQL files in order (setup steps 2.6 to 2.9).
-- **"Waiting for approval" keeps showing**: the owner has to open **Settings** and tap **Approve**.
-- **"Account created. Open the link we emailed you"**: *Confirm email* is still on (setup step 2.10).
+  run the last five SQL files in order (setup steps 2.6 to 2.10).
+- **"Account created. Open the link we emailed you"**: *Confirm email* is still on (setup step 2.11).
 - **A teammate's messages only show after a refresh**: check that step 2.8 ran without errors.
 - **"Market prices need DATA_GOV_API_KEY"**: add the free key from data.gov.in (setup step 1.5).
 - **A web link says "could not be read"**: Instagram and Google Maps often block reading. Use the
