@@ -42,8 +42,18 @@ const FIRST_WORD_MS = 12_000;
 /** How long a whole non-streamed answer may take before the next model is tried. */
 const ANSWER_MS = 45_000;
 
-/** Models that recently said they are out of quota or overloaded, and until when (per server). */
+/** Model + key pairs that recently said they are out of quota or overloaded, and until when (per server). */
 const busyUntil = new Map<string, number>();
+
+/**
+ * The Gemini keys to use, in order. GEMINI_BACKUP_API_KEY (optional) is only used once every model
+ * is busy on GEMINI_API_KEY. It is meant for a Google project with billing turned on.
+ */
+function geminiKeys(): { name: string; value: string }[] {
+  return ["GEMINI_API_KEY", "GEMINI_BACKUP_API_KEY"]
+    .map((name) => ({ name, value: process.env[name]?.trim() ?? "" }))
+    .filter((k) => k.value);
+}
 const GEMINI_EMBED_MODEL = "gemini-embedding-2";
 
 function model(): string {
@@ -60,8 +70,15 @@ function geminiModels(): string[] {
   const setting = process.env.AI_FALLBACK_MODEL?.trim();
   const backups =
     setting === "none" ? [] : setting ? setting.split(",").map((m) => m.trim()).filter(Boolean) : [GEMINI_FALLBACK_MODEL, ...GEMINI_LAST_RESORT];
-  const all = [...new Set([main, ...backups])];
-  const ready = all.filter((m) => (busyUntil.get(m) ?? 0) <= Date.now());
+  return [...new Set([main, ...backups])];
+}
+
+/** Every model with the main key, then every model with the backup key. Skips pairs that are busy. */
+function geminiAttempts() {
+  const keys = geminiKeys();
+  if (!keys.length) key("GEMINI_API_KEY"); // throws the "not set" error
+  const all = keys.flatMap((k) => geminiModels().map((model) => ({ model, key: k, id: `${k.name}:${model}` })));
+  const ready = all.filter((a) => (busyUntil.get(a.id) ?? 0) <= Date.now());
   return ready.length ? ready : all;
 }
 
@@ -72,27 +89,36 @@ function geminiModels(): string[] {
  */
 async function withGeminiModels<T>(
   timeoutMs: number,
-  run: (model: string, url: (action: string) => string, signal: AbortSignal, retries: number) => Promise<T>,
+  run: (
+    model: string,
+    url: (action: string) => string,
+    signal: AbortSignal,
+    retries: number,
+    headers: Record<string, string>,
+  ) => Promise<T>,
 ): Promise<T> {
-  const models = geminiModels();
+  const attempts = geminiAttempts();
   for (let i = 0; ; i++) {
-    const last = i === models.length - 1;
+    const { model, key: apiKey, id } = attempts[i];
+    const last = i === attempts.length - 1;
     const ctrl = new AbortController();
     const timer = last ? undefined : setTimeout(() => ctrl.abort(), timeoutMs);
     try {
-      return await run(models[i], (action) => `${GEMINI}/models/${models[i]}${action}`, ctrl.signal, last ? 2 : 0);
+      return await run(model, (action) => `${GEMINI}/models/${model}${action}`, ctrl.signal, last ? 2 : 0, geminiHeaders(apiKey.value));
     } catch (err) {
       const status = ctrl.signal.aborted ? 504 : err instanceof AIError ? err.status : 0;
       if (status === 429 || status === 503) {
         const wait = err instanceof AIError && err.retryAfterMs ? err.retryAfterMs : 30_000;
-        busyUntil.set(models[i], Date.now() + Math.min(Math.max(wait, 30_000), 6 * 3600_000));
+        busyUntil.set(id, Date.now() + Math.min(Math.max(wait, 30_000), 6 * 3600_000));
       }
       // 400: this model rejected the request (e.g. a setting it does not support); another may not.
       if (last || !(status === 400 || status === 429 || status >= 500)) {
         if (ctrl.signal.aborted) throw new AIError("The AI took too long to answer. Please try again.", 504);
         throw err;
       }
-      console.warn(`${models[i]} ${status === 504 ? "too slow" : `busy (${status})`}; trying ${models[i + 1]}`);
+      const next = attempts[i + 1];
+      const label = (a: typeof next) => (a.key.name === "GEMINI_API_KEY" ? a.model : `${a.model} (backup key)`);
+      console.warn(`${label(attempts[i])} ${status === 504 ? "too slow" : `busy (${status})`}; trying ${label(next)}`);
     } finally {
       clearTimeout(timer);
     }
@@ -171,7 +197,7 @@ function geminiText(data: unknown): string {
   return d.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("") ?? "";
 }
 
-const geminiHeaders = () => ({ "content-type": "application/json", "x-goog-api-key": key("GEMINI_API_KEY") });
+const geminiHeaders = (apiKey: string) => ({ "content-type": "application/json", "x-goog-api-key": apiKey });
 
 // ----------------------------------------------------------------------------- Groq
 
@@ -195,8 +221,8 @@ export async function generateText(o: GenerateOptions): Promise<string> {
     const data = (await res.json()) as { choices?: { message?: { content?: string } }[] };
     return data.choices?.[0]?.message?.content ?? "";
   }
-  return withGeminiModels(ANSWER_MS, async (model, url, signal, retries) => {
-    const res = await call(url(":generateContent"), { method: "POST", headers: geminiHeaders(), body: geminiBody(o, model), signal }, retries);
+  return withGeminiModels(ANSWER_MS, async (model, url, signal, retries, headers) => {
+    const res = await call(url(":generateContent"), { method: "POST", headers, body: geminiBody(o, model), signal }, retries);
     return geminiText(await res.json());
   });
 }
@@ -227,8 +253,8 @@ export async function* streamText(o: GenerateOptions): AsyncGenerator<string> {
     yield* textChunks(await call(`${GROQ}/chat/completions`, { method: "POST", headers: groqHeaders(), body: groqBody(o, true) }), true);
     return;
   }
-  const { chunks, first } = await withGeminiModels(FIRST_WORD_MS, async (model, url, signal, retries) => {
-    const res = await call(url(":streamGenerateContent?alt=sse"), { method: "POST", headers: geminiHeaders(), body: geminiBody(o, model), signal }, retries);
+  const { chunks, first } = await withGeminiModels(FIRST_WORD_MS, async (model, url, signal, retries, headers) => {
+    const res = await call(url(":streamGenerateContent?alt=sse"), { method: "POST", headers, body: geminiBody(o, model), signal }, retries);
     const chunks = textChunks(res, false);
     return { chunks, first: await chunks.next() };
   });
@@ -283,8 +309,8 @@ export async function readFile(file: { data: Uint8Array; mimeType: string }, ins
       ],
       generationConfig: { temperature: 0.1 },
     });
-  return withGeminiModels(ANSWER_MS, async (model, url, signal, retries) => {
-    const res = await call(url(":generateContent"), { method: "POST", headers: geminiHeaders(), body, signal }, retries);
+  return withGeminiModels(ANSWER_MS, async (model, url, signal, retries, headers) => {
+    const res = await call(url(":generateContent"), { method: "POST", headers, body, signal }, retries);
     return geminiText(await res.json());
   });
 }
@@ -299,24 +325,28 @@ export const EMBED_DIM = 768;
 export async function embed(texts: string[], taskType: "RETRIEVAL_DOCUMENT" | "RETRIEVAL_QUERY" = "RETRIEVAL_DOCUMENT"): Promise<number[][] | null> {
   if (!process.env.GEMINI_API_KEY || texts.length === 0) return null;
   const embedModel = process.env.AI_EMBED_MODEL || GEMINI_EMBED_MODEL;
-  try {
-    const res = await call(`${GEMINI}/models/${embedModel}:batchEmbedContents`, {
-      method: "POST",
-      headers: geminiHeaders(),
-      body: JSON.stringify({
-        requests: texts.map((text) => ({
-          model: `models/${embedModel}`,
-          ...embedInput(embedModel, text, taskType),
-          outputDimensionality: EMBED_DIM,
-        })),
-      }),
-    });
-    const data = (await res.json()) as { embeddings?: { values: number[] }[] };
-    return data.embeddings?.map((e) => normalize(e.values)) ?? null;
-  } catch (err) {
-    console.error("Embedding failed; continuing without it", err);
-    return null;
+  const body = JSON.stringify({
+    requests: texts.map((text) => ({
+      model: `models/${embedModel}`,
+      ...embedInput(embedModel, text, taskType),
+      outputDimensionality: EMBED_DIM,
+    })),
+  });
+  const keys = geminiKeys();
+  for (let i = 0; i < keys.length; i++) {
+    const last = i === keys.length - 1;
+    try {
+      const res = await call(`${GEMINI}/models/${embedModel}:batchEmbedContents`, { method: "POST", headers: geminiHeaders(keys[i].value), body }, last ? 2 : 0);
+      const data = (await res.json()) as { embeddings?: { values: number[] }[] };
+      return data.embeddings?.map((e) => normalize(e.values)) ?? null;
+    } catch (err) {
+      const busy = err instanceof AIError && (err.status === 429 || err.status >= 500);
+      if (!last && busy) continue; // try the backup key
+      console.error("Embedding failed; continuing without it", err);
+      return null;
+    }
   }
+  return null;
 }
 
 // Truncated embeddings are re-normalised before cosine search (gemini-embedding-2 already does this).

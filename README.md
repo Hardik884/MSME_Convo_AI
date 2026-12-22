@@ -89,7 +89,7 @@ cp .env.example .env.local     # on Windows PowerShell: Copy-Item .env.example .
 Open `.env.local` and fill in:
 - `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`: in Supabase, go to **Project Settings → API**
   (the "anon / public" key).
-- `GEMINI_API_KEY`, and optionally `TAVILY_API_KEY` / `GROQ_API_KEY`.
+- `GEMINI_API_KEY`, and optionally `TAVILY_API_KEY` / `GROQ_API_KEY` / `GEMINI_BACKUP_API_KEY`.
 
 ```bash
 npm run dev
@@ -142,6 +142,10 @@ All AI calls go through `src/lib/ai/provider.ts`:
   `gemini-3.1-flash-lite` by itself. If both are busy it tries `gemini-3.8-flash`, `3.7-flash` and
   `3.6-flash` (slower, 20 free requests a day each). `AI_FALLBACK_MODEL` sets your own comma-separated
   backup list, or `none`.
+- **More capacity:** set `GEMINI_BACKUP_API_KEY` to a key from a Google project with billing turned
+  on. It is used only when every model is out of quota on the main key, so you pay only for the
+  overflow. Set a budget alert in Google Cloud. (Google's terms do not allow extra free projects
+  to get around free limits.) The Vercel logs show "(backup key)" whenever it is used.
 - Each model has its own free daily quota. Plain questions in chat use one AI request; messages
   with new information use two (reply + saving notes).
 - Don't change `AI_EMBED_MODEL` once you have data: memory saved with one embedding model can't be
