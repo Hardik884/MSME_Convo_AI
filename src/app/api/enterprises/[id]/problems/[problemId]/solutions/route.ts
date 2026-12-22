@@ -5,6 +5,7 @@ import { solutionsSystem } from "@/lib/ai/prompts";
 import { SolutionsSchema } from "@/lib/ai/schemas";
 import { researchQueries, researchToText, webSearch } from "@/lib/research";
 import type { Problem } from "@/lib/types";
+import { fillCalculations } from "@/lib/calc";
 
 // Capability 5: solution development – web research + compared options.
 export async function POST(_req: Request, ctx: RouteContext<"/api/enterprises/[id]/problems/[problemId]/solutions">) {
@@ -44,10 +45,10 @@ export async function POST(_req: Request, ctx: RouteContext<"/api/enterprises/[i
           out.solutions.map((s) => ({
             problem_id: problemId,
             title: s.title,
-            description: s.description,
-            pros: s.pros,
-            cons: s.cons,
-            est_cost: s.est_cost,
+            description: fillCalculations(s.description),
+            pros: fillCalculations(s.pros),
+            cons: fillCalculations(s.cons),
+            est_cost: fillCalculations(s.est_cost),
             effort: s.effort,
             impact: s.impact,
             // Keep only URLs that really came from the research.
@@ -65,7 +66,7 @@ export async function POST(_req: Request, ctx: RouteContext<"/api/enterprises/[i
         enterprise_id: id,
         role: "assistant",
         content:
-          (out.summary || `Here are ${solutions.length} options for "${problem.title}".`) +
+          (fillCalculations(out.summary) || `Here are ${solutions.length} options for "${problem.title}".`) +
           (results.length ? "" : "\n\n_Web research was not available, so verify prices and suppliers locally._"),
         metadata: { kind: "solutions", problem_id: problemId },
       })

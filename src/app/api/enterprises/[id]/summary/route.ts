@@ -2,6 +2,7 @@ import { errorResponse, requireMember } from "@/lib/supabase/server";
 import { buildContext, touchEnterprise } from "@/lib/ai/memory";
 import { generateText } from "@/lib/ai/provider";
 import { summarySystem } from "@/lib/ai/prompts";
+import { fillCalculations } from "@/lib/calc";
 
 // One-page enterprise summary: profile + problems + actions + outcomes.
 export async function POST(_req: Request, ctx: RouteContext<"/api/enterprises/[id]/summary">) {
@@ -22,11 +23,11 @@ export async function POST(_req: Request, ctx: RouteContext<"/api/enterprises/[i
     const extra = `\n\nCHOSEN SOLUTIONS\n${(chosen ?? []).map((s) => `- ${s.title}`).join("\n") || "(none)"}\n\nOUTPUTS CREATED\n${
       (outputs ?? []).map((o) => `- ${o.title} (${o.type})`).join("\n") || "(none)"
     }`;
-    const content = (
+    const content = fillCalculations(
       await generateText({
         system: summarySystem(),
         messages: [{ role: "user", content: `${context.text}${extra}\n\nWrite the summary.` }],
-      })
+      }),
     ).trim();
 
     const title = `Enterprise summary – ${context.enterprise.name}`;

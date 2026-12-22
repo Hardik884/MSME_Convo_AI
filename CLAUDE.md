@@ -40,6 +40,9 @@ constraints_opportunities.
 - Screens stay in sync: database triggers send a small note to the team's private Realtime
   channel, and `src/lib/team-sync.ts` tells screens what to reload. New tables that teammates see
   need the `notify_team` trigger.
+- AI answers: calculations are written by the model as `{{= expr}}` and filled in by
+  `src/lib/calc.ts`; chat replies cite the context as [S3] (`src/lib/ai/citations.ts`); older chat
+  is folded into `enterprises.chat_summary` after each reply.
 - Small, readable code. README explains setup and deployment for a non-expert.
 
 ## Architecture notes

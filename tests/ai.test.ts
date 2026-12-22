@@ -1,3 +1,4 @@
+import { citedSources, dropUnknownCitations, linkCitations, stripCitations } from "@/lib/ai/citations";
 import { describe, expect, it } from "vitest";
 import { ExtractionSchema, ProblemsSchema, SolutionsSchema } from "@/lib/ai/schemas";
 import { parseJSONLoose, splitSuggestions, SUGGESTION_MARKER, visibleStreamText } from "@/lib/ai/parse";
@@ -95,5 +96,24 @@ describe("embedInput", () => {
     expect(embedInput("gemini-embedding-2", "Pays ₹200/kg", "RETRIEVAL_DOCUMENT")).toEqual({
       content: { parts: [{ text: "title: none | text: Pays ₹200/kg" }] },
     });
+  });
+});
+
+describe("citations", () => {
+  const sources = ["S1", "S2", "S3"].map((id) => ({ id, kind: "fact" as const, label: id, text: id }));
+  it("keeps only the sources a reply cites", () => {
+    expect(citedSources("Pays ₹200/kg [S3]. Sells 30 kg [S1][S3].", sources).map((s) => s.id)).toEqual(["S1", "S3"]);
+    expect(citedSources("No sources, and [S9] does not exist.", sources)).toEqual([]);
+  });
+  it("removes ids from text that leaves the chat, and links them in the chat", () => {
+    expect(stripCitations("Pays ₹200/kg [S3]. Sells 30 kg [S1][S2].")).toBe("Pays ₹200/kg. Sells 30 kg.");
+    expect(linkCitations("Pays ₹200/kg [S3].")).toBe("Pays ₹200/kg [3](#source-S3).");
+  });
+});
+
+describe("made-up citations", () => {
+  it("are removed so every number shown can be opened", () => {
+    const sources = [{ id: "S1", kind: "fact" as const, label: "", text: "" }];
+    expect(dropUnknownCitations("Pays ₹200/kg [S4]. Sells 30 kg [S1].", sources)).toBe("Pays ₹200/kg. Sells 30 kg [S1].");
   });
 });

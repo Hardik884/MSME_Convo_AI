@@ -31,6 +31,7 @@ export const t = {
   you: "You",
   owner: "Owner",
   teamProgress: "Team progress",
+  sourcesUsed: (n: number) => `Based on ${n} source${n === 1 ? "" : "s"}`,
   progressCounts: (pct: number, open: number, outputs: number, results: number) =>
     `Profile ${pct}% · ${open} open problem${open === 1 ? "" : "s"} · ${outputs} output${outputs === 1 ? "" : "s"} · ${results} result${results === 1 ? "" : "s"}`,
 

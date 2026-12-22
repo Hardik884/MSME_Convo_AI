@@ -11,14 +11,23 @@ export type Enterprise = {
   status: string;
   profile: unknown;
   registrations: unknown;
+  /** Summary of older chat messages, kept up to date by the AI (see memory.ts). */
+  chat_summary?: string | null;
+  chat_summary_until?: string | null;
   last_activity_at: string;
   created_at: string;
 };
 
 export type Suggestion = { label: string; prompt: string };
 
+/** Something the AI was given and can cite in a reply as [S3]. */
+export type Source = { id: string; kind: SourceKind; label: string; text: string };
+export type SourceKind = "profile" | "numbers" | "fact" | "document" | "library" | "similar" | "outcome";
+
 export type MessageMeta = {
   suggestions?: Suggestion[];
+  /** The sources a chat reply cites. */
+  sources?: Source[];
   kind?: "chat" | "problems" | "solutions" | "output" | "outcome" | "summary" | "document" | "error";
   problem_ids?: string[];
   output_id?: string;

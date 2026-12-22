@@ -1,6 +1,9 @@
+import { after } from "next/server";
 import { z } from "zod";
 import { errorResponse, HttpError, requireMember } from "@/lib/supabase/server";
-import { buildContext, touchEnterprise } from "@/lib/ai/memory";
+import { buildContext, touchEnterprise, updateChatSummary } from "@/lib/ai/memory";
+import { citedSources, dropUnknownCitations } from "@/lib/ai/citations";
+import { fillCalculations, fillStreamingCalculations } from "@/lib/calc";
 import { extractAndSave, type ExtractionResult } from "@/lib/ai/extract";
 import { streamText } from "@/lib/ai/provider";
 import { chatSystem } from "@/lib/ai/prompts";
@@ -31,7 +34,7 @@ export async function POST(req: Request, ctx: RouteContext<"/api/enterprises/[id
       .single();
     if (error || !userMsg) throw new HttpError(404, "Enterprise not found.");
 
-    const context = await buildContext(db, id, text);
+    const context = await buildContext(db, id, text, { cite: true });
     const weak = weakestSections(context.profile, 2).map((k) => SECTION_INFO[k].title);
 
     const encoder = new TextEncoder();
@@ -64,22 +67,26 @@ export async function POST(req: Request, ctx: RouteContext<"/api/enterprises/[id
             ],
           })) {
             full += chunk;
-            send({ type: "text", text: visibleStreamText(full) });
+            send({ type: "text", text: dropUnknownCitations(fillStreamingCalculations(visibleStreamText(full)), context.sources) });
           }
-          const { text: reply, suggestions } = splitSuggestions(full);
+          const split = splitSuggestions(full);
+          const reply = dropUnknownCitations(fillCalculations(split.text), context.sources);
+          const sources = citedSources(reply, context.sources);
           const { data: assistantMsg } = await db
             .from("messages")
             .insert({
               enterprise_id: id,
               role: "assistant",
               content: reply || "Noted.",
-              metadata: { kind: "chat", suggestions },
+              metadata: { kind: "chat", suggestions: split.suggestions, ...(sources.length ? { sources } : {}) },
             })
             .select("*")
             .single();
           const extractionResult = await extraction;
           await touchEnterprise(db, id);
           send({ type: "done", message: assistantMsg, extraction: extractionResult });
+          // Keep the running summary of older messages up to date, after the reply is sent.
+          after(() => updateChatSummary(db, id).catch((err) => console.error("Chat summary failed", err)));
         } catch (err) {
           await extraction;
           send({ type: "error", error: err instanceof Error ? err.message : "Something went wrong." });

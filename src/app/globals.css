@@ -103,6 +103,27 @@ select {
   color: var(--accent);
   text-decoration: underline;
 }
+/* A cited source in an AI reply, e.g. [S3], and in its source list. */
+.source-chip {
+  display: inline-flex;
+  min-width: 1.15rem;
+  height: 1.15rem;
+  margin: 0 0.1rem;
+  padding: 0 0.3rem;
+  align-items: center;
+  justify-content: center;
+  vertical-align: 0.15em;
+  border-radius: 9999px;
+  background: var(--surface-2);
+  color: var(--fg-2);
+  font-size: 0.68rem;
+  font-weight: 600;
+  line-height: 1;
+}
+button.source-chip:not(:disabled):hover {
+  background: var(--line);
+  color: var(--fg);
+}
 .prose-chat code {
   background: var(--surface-2);
   border-radius: 4px;

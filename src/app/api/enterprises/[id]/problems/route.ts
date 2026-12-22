@@ -11,6 +11,7 @@ export async function POST(_req: Request, ctx: RouteContext<"/api/enterprises/[i
     const { id } = await ctx.params;
     const db = await requireMember();
     const context = await buildContext(db, id, "main business problems, costs, sales, constraints", {
+      factIds: true,
       historyLimit: 0,
       factLimit: 25,
     });

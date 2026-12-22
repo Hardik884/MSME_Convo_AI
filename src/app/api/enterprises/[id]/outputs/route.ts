@@ -4,6 +4,8 @@ import { buildContext, goodExamples, touchEnterprise } from "@/lib/ai/memory";
 import { generateJSON } from "@/lib/ai/provider";
 import { outputSystem } from "@/lib/ai/prompts";
 import { OUTPUT_TYPES, OutputSchema } from "@/lib/ai/schemas";
+import { stripCitations } from "@/lib/ai/citations";
+import { fillCalculations } from "@/lib/calc";
 
 const Body = z.object({
   type: z.enum(Object.keys(OUTPUT_TYPES) as [keyof typeof OUTPUT_TYPES, ...(keyof typeof OUTPUT_TYPES)[]]),
@@ -50,6 +52,8 @@ export async function POST(req: Request, ctx: RouteContext<"/api/enterprises/[id
       ],
       temperature: 0.4,
     });
+    out.title = fillCalculations(stripCitations(out.title));
+    out.content = fillCalculations(stripCitations(out.content));
 
     const { data: output, error } = await db
       .from("outputs")

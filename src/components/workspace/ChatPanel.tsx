@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowUp,
+  BookOpen,
   ClipboardCheck,
   FilePlus,
   FileText,
@@ -17,7 +18,7 @@ import {
   Square,
 } from "lucide-react";
 import { t } from "@/lib/strings";
-import { FIRST_MESSAGE_KEY, type Message, type Suggestion } from "@/lib/types";
+import { FIRST_MESSAGE_KEY, type Message, type Source, type Suggestion } from "@/lib/types";
 import { Markdown } from "@/components/Markdown";
 import { Button, cn, ErrorText, IconButton, Spinner } from "@/components/ui";
 import { ENTERPRISES_CHANGED } from "@/components/EnterpriseSidebar";
@@ -305,11 +306,13 @@ function MessageBubble({
   onSuggestion: (s: Suggestion) => void;
 }) {
   const { me, members } = useTeam();
+  const [openSource, setOpenSource] = useState<string | null>(null);
   if (m.role === "user") {
     const author = m.created_by && m.created_by !== me ? (members.find((x) => x.user_id === m.created_by)?.name ?? t.teamMember) : undefined;
     return <UserBubble id={`msg-${m.id}`} text={m.content} author={author} />;
   }
   const meta = m.metadata ?? {};
+  const sources = meta.sources ?? [];
   const output = meta.output_id ? ws.outputs.find((o) => o.id === meta.output_id) : undefined;
   const problems = meta.problem_ids?.length ? ws.problems.filter((p) => meta.problem_ids!.includes(p.id)) : [];
   const solutionProblem = meta.kind === "solutions" ? ws.problems.find((p) => p.id === meta.problem_id) : undefined;
@@ -317,7 +320,8 @@ function MessageBubble({
 
   return (
     <div id={`msg-${m.id}`} className="flex max-w-full flex-col gap-2 text-base">
-      <Markdown>{m.content}</Markdown>
+      <Markdown onCite={sources.length ? (id) => setOpenSource(openSource === id ? null : id) : undefined}>{m.content}</Markdown>
+      {sources.length > 0 && <SourceList sources={sources} open={openSource} onOpen={setOpenSource} />}
       {problems.length > 0 && (
         <div className="flex flex-col gap-2">
           {problems.map((p) => (
@@ -357,6 +361,49 @@ function MessageBubble({
             </button>
           ))}
         </div>
+      )}
+    </div>
+  );
+}
+
+/** What a reply was based on. Tapping a number in the text, or a row here, shows the source. */
+function SourceList({ sources, open, onOpen }: { sources: Source[]; open: string | null; onOpen: (id: string | null) => void }) {
+  const [expanded, setExpanded] = useState(false);
+  const show = expanded || open !== null;
+  return (
+    <div className="text-sm">
+      <button
+        type="button"
+        onClick={() => {
+          setExpanded(!show);
+          if (show) onOpen(null);
+        }}
+        className="inline-flex items-center gap-1.5 text-xs text-muted transition-colors hover:text-fg"
+        aria-expanded={show}
+      >
+        <BookOpen size={13} /> {t.sourcesUsed(sources.length)}
+      </button>
+      {show && (
+        <ol className="mt-2 flex flex-col gap-1.5">
+          {sources.map((s) => (
+            <li key={s.id}>
+              <button
+                type="button"
+                onClick={() => onOpen(open === s.id ? null : s.id)}
+                className={cn(
+                  "flex w-full gap-2.5 rounded-xl border border-line px-3 py-2 text-left transition-colors hover:bg-surface-2",
+                  open === s.id && "bg-surface-2",
+                )}
+              >
+                <span className="source-chip mt-0.5 shrink-0">{s.id.slice(1)}</span>
+                <span className="min-w-0">
+                  <span className="block font-medium text-fg-2">{s.label}</span>
+                  <span className={cn("block whitespace-pre-line text-[13px] text-muted", open !== s.id && "line-clamp-1")}>{s.text}</span>
+                </span>
+              </button>
+            </li>
+          ))}
+        </ol>
       )}
     </div>
   );

@@ -71,9 +71,11 @@ Aspirations, Constraints & opportunities**.
 8. Then `supabase/migrations/20261221000000_team_login.sql`
    (sign-in, live updates; only team members can see anything).
 9. Then `supabase/migrations/20261222000000_owner_approval.sql`.
-10. And finally `supabase/migrations/20261223000000_open_sign_up.sql`
+10. Then `supabase/migrations/20261223000000_open_sign_up.sql`
    (anyone who creates an account is in the team).
-11. Go to **Authentication → Sign In / Providers → Email** and turn **Confirm email** off. The free
+11. And finally `supabase/migrations/20261224000000_chat_summary.sql`
+   (a running summary of long chats).
+12. Go to **Authentication → Sign In / Providers → Email** and turn **Confirm email** off. The free
    plan sends only a few emails an hour, so people could get stuck waiting for one.
 
 ### 3. Run it on your computer
@@ -119,6 +121,19 @@ enterprises, chats, team library, numbers and results.
   open **Authentication → Users**, delete that user, and let them create an account again.
   Their chats and records stay, but their name no longer shows on older messages.
 
+## How the AI keeps answers reliable
+- **What it reads.** Each reply sees the profile, monthly numbers, the most relevant facts and
+  document passages, team-library passages, problems, results, team feedback, and the recent chat.
+  Limits are in `src/lib/ai/memory.ts`.
+- **Long chats.** The newest messages are read in full. Older ones are folded into a running
+  summary for each enterprise, updated in the background after a reply.
+- **Sums are done by the app, not the AI.** The AI writes each calculation as `{{= 200*30}}` and
+  the app puts in the exact result (`src/lib/calc.ts`). A calculation that cannot be worked out
+  shows as "[check: …]".
+- **Sources.** Chat replies mark what they rely on with small numbers. Tap a number, or
+  **Based on … sources** under the reply, to see the note, document or profile it came from.
+  The AI is told to say "I don't know" rather than guess.
+
 ## Switching AI models later
 All AI calls go through `src/lib/ai/provider.ts`:
 - `AI_PROVIDER=groq` uses Groq (Llama 3.3 70B by default).
@@ -150,7 +165,9 @@ src/lib/profile.ts        six discovery sections, fields, completeness
 src/lib/ai/provider.ts    Gemini / Groq / embeddings (only place that calls an LLM)
 src/lib/ai/prompts.ts     all prompts
 src/lib/ai/extract.ts     facts + profile proposals + outcomes from a message
-src/lib/ai/memory.ts      builds the context the AI sees (profile, relevant facts, documents, problems…)
+src/lib/ai/memory.ts      builds the context the AI sees (profile, relevant facts, documents, problems…) and the chat summary
+src/lib/ai/citations.ts   source numbers in chat replies
+src/lib/calc.ts           exact arithmetic for AI answers
 src/lib/ai/ingest.ts      reads an uploaded document or web page: text → passages → summary, facts, proposals
 src/lib/numbers.ts        monthly numbers: profit, margin, trends for the AI
 src/lib/registrations.ts  registrations checklist
@@ -169,8 +186,8 @@ src/lib/strings.ts        all UI text (for Hindi/Marathi later)
   (setup step 2.4).
 - **Monthly numbers, registrations or 👍/👎 don't save**: run the fourth SQL file (setup step 2.5).
 - **"Row-level security" or "permission denied" errors, or the enterprise list stays empty**:
-  run the last five SQL files in order (setup steps 2.6 to 2.10).
-- **"Account created. Open the link we emailed you"**: *Confirm email* is still on (setup step 2.11).
+  run the last six SQL files in order (setup steps 2.6 to 2.11).
+- **"Account created. Open the link we emailed you"**: *Confirm email* is still on (setup step 2.12).
 - **A teammate's messages only show after a refresh**: check that step 2.8 ran without errors.
 - **"Market prices need DATA_GOV_API_KEY"**: add the free key from data.gov.in (setup step 1.5).
 - **A web link says "could not be read"**: Instagram and Google Maps often block reading. Use the

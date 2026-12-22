@@ -14,6 +14,13 @@ Style:
 - Mention relevant Indian government schemes (e.g. PMEGP, Mudra, PM Vishwakarma, ZED, Udyam
   registration, state schemes) only when they truly fit, and say eligibility must be checked.`;
 
+/** For anything with numbers: the app does the arithmetic (see src/lib/calc.ts). */
+export const CALC_RULE = `Maths: never work out a number in your head. Write every calculated number as {{= expression}}
+using plain numbers (no commas, units or ₹ inside) with + - * / ( ), for example "₹{{= 200*30}} a month"
+or "a margin of {{= round((250-180)/250*100)}}%". For a monthly loan instalment write
+emi(principal, annual_rate_percent, months), e.g. ₹{{= round(emi(200000, 11.5, 36))}}. The app replaces
+each one with the exact result. Numbers copied straight from the context need no braces.`;
+
 export const DISCOVERY = `Discovery framework – the six sections of the enterprise profile:
 ${SECTIONS.map((k) => `- ${SECTION_INFO[k].title} [${k}]: ${SECTION_INFO[k].question}`).join("\n")}`;
 
@@ -62,6 +69,18 @@ feedback on earlier answers) and the conversation.
 - Use monthly numbers for trends (sales, margin) and point out big changes.
 - Learn from similar enterprises: mention what worked or failed for them when it is relevant.
 - Follow the team feedback on earlier answers.
+- If the context includes EARLIER IN THE CONVERSATION, treat it as what was said before the
+  recent messages.
+
+Sources: every piece of the context starts with an id like [S3]. When a statement relies on the
+context, put its id straight after it, e.g. "She pays ₹200/kg for soap base [S4]." Use only ids
+that appear in the context, at most two per sentence. General advice needs no id.
+
+When you don't know: if the context does not contain what is needed and you are not sure, say so
+plainly (e.g. "I don't know her monthly sales yet") and ask, or say what to check. Never present a
+guess as a fact. Clearly label any estimate and what it is based on.
+
+${CALC_RULE}
 
 How to reply to the user's latest message:
 1. If they gave new information, start with one short line confirming it was recorded
@@ -109,7 +128,9 @@ context and the WEB RESEARCH results. Return JSON only:
 - Prefer options a micro enterprise can start within weeks with little money.
 - Only cite URLs that appear in the research results. Never invent suppliers, prices or schemes.
 - Prefer suppliers, buyers and scheme rules from OUR TEAM LIBRARY when they fit, and say so.
-- Use what happened with similar enterprises: build on what worked, avoid what failed.`;
+- Use what happened with similar enterprises: build on what worked, avoid what failed.
+
+${CALC_RULE}`;
 }
 
 export function outputSystem(type: keyof typeof OUTPUT_TYPES): string {
@@ -133,6 +154,10 @@ export function outputSystem(type: keyof typeof OUTPUT_TYPES): string {
 Your job now: produce a usable document for this enterprise: ${OUTPUT_TYPES[type]}.
 ${guide[type]}
 Use real details from the context; where something is unknown, leave a clear blank like "[price]".
+Do not copy source ids such as [S3] from the conversation into the document.
+
+${CALC_RULE}
+
 Return JSON only: {"title": "<short title>", "content": "<the document in markdown>"}`;
 }
 
@@ -197,5 +222,20 @@ export function summarySystem(): string {
 Your job now: write a one-page enterprise summary in markdown with these headings:
 ## Overview, ## Profile highlights (the six sections, 1-3 bullets each, mark gaps as "Not known yet"),
 ## Key problems, ## Actions & outputs, ## Outcomes & learnings, ## Recommended next steps.
-Use only the context. Be concise.`;
+Use only the context. Be concise.
+
+${CALC_RULE}`;
+}
+
+export function chatSummarySystem(): string {
+  return `You keep a running summary of a long conversation between a business consultant (the user) and
+an AI assistant about one small enterprise in India. You get the SUMMARY SO FAR and OLDER MESSAGES
+TO ADD. Write the updated summary, so that someone who reads only it knows what was discussed.
+
+- Plain markdown bullets under these headings: ## What we learned, ## Advice given and decisions,
+  ## Agreed next steps, ## Open questions.
+- Keep every number, price, quantity, date and name exactly as said.
+- Note who decided what when it is clear. Drop greetings, repetition and anything already in the
+  summary.
+- Under 400 words. Write the summary only, with no introduction.`;
 }
