@@ -16,7 +16,8 @@ const Body = z.object({ message: z.string().trim().min(1).max(8000) });
  * One chat turn. Streams newline-delimited JSON events:
  *   {"type":"user","message":{...}}      the saved user message
  *   {"type":"text","text":"..."}         reply text so far (replace, not append)
- *   {"type":"done","message":{...},"extraction":{...}}
+ *   {"type":"done","message":{...}}          the saved reply (the screen stops waiting here)
+ *   {"type":"extracted","extraction":{...}}  notes and profile updates saved from the message
  *   {"type":"error","error":"..."}
  */
 export async function POST(req: Request, ctx: RouteContext<"/api/enterprises/[id]/chat">) {
@@ -82,9 +83,10 @@ export async function POST(req: Request, ctx: RouteContext<"/api/enterprises/[id
             })
             .select("*")
             .single();
-          const extractionResult = await extraction;
           await touchEnterprise(db, id);
-          send({ type: "done", message: assistantMsg, extraction: extractionResult });
+          send({ type: "done", message: assistantMsg });
+          // Saving notes from the message finishes after the reply is shown.
+          send({ type: "extracted", extraction: await extraction });
           // Keep the running summary of older messages up to date, after the reply is sent.
           after(() => updateChatSummary(db, id).catch((err) => console.error("Chat summary failed", err)));
         } catch (err) {

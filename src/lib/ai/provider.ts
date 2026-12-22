@@ -19,6 +19,8 @@ export class AIError extends Error {
   constructor(
     message: string,
     public status = 502,
+    /** For quota errors: when the provider says to try again. */
+    public retryAfterMs?: number,
   ) {
     super(message);
   }
@@ -27,8 +29,18 @@ export class AIError extends Error {
 const provider = () => (process.env.AI_PROVIDER ?? "gemini").toLowerCase();
 
 // Stable Gemini models with no announced shutdown and a free tier (checked December 2026).
-const GEMINI_MODEL = "gemini-3.8-flash";
-const GEMINI_FALLBACK_MODEL = "gemini-3.5-flash-lite";
+// Light models: they answer in 1-2 seconds, while the bigger Flash models think for long and allow
+// only 20 free requests a day. Each model has its own free quota, so two of them share the load.
+const GEMINI_MODEL = "gemini-3.5-flash-lite";
+const GEMINI_FALLBACK_MODEL = "gemini-3.1-flash-lite";
+
+/** How long a model may take to start its reply before the next model is tried. */
+const FIRST_WORD_MS = 12_000;
+/** How long a whole non-streamed answer may take before the next model is tried. */
+const ANSWER_MS = 45_000;
+
+/** Models that recently said they are out of quota or overloaded, and until when (per server). */
+const busyUntil = new Map<string, number>();
 const GEMINI_EMBED_MODEL = "gemini-embedding-2";
 
 function model(): string {
@@ -36,22 +48,44 @@ function model(): string {
   return provider() === "groq" ? "llama-3.3-70b-versatile" : GEMINI_MODEL;
 }
 
-/** Gemini models to try in order: the main one, then a lighter one when the free quota is busy. */
+/** Gemini models to try in order: the main one, then the fallback. Skips models that are busy. */
 function geminiModels(): string[] {
   const main = provider() === "gemini" ? model() : GEMINI_MODEL;
   const fallback = process.env.AI_FALLBACK_MODEL || GEMINI_FALLBACK_MODEL;
-  return fallback === main || fallback === "none" ? [main] : [main, fallback];
+  const all = fallback === main || fallback === "none" ? [main] : [main, fallback];
+  const ready = all.filter((m) => (busyUntil.get(m) ?? 0) <= Date.now());
+  return ready.length ? ready : all;
 }
 
-/** Calls a Gemini endpoint (e.g. ":generateContent"), moving to the fallback model on a quota error. */
-async function callGemini(action: string, body: string): Promise<Response> {
+/**
+ * Runs `run` with each Gemini model in turn. A model that is out of quota, overloaded or too slow
+ * (no answer within `timeoutMs`) is left at once for the next one, instead of waiting and retrying.
+ * Only the last model is retried.
+ */
+async function withGeminiModels<T>(
+  timeoutMs: number,
+  run: (url: (action: string) => string, signal: AbortSignal, retries: number) => Promise<T>,
+): Promise<T> {
   const models = geminiModels();
   for (let i = 0; ; i++) {
+    const last = i === models.length - 1;
+    const ctrl = new AbortController();
+    const timer = last ? undefined : setTimeout(() => ctrl.abort(), timeoutMs);
     try {
-      return await call(`${GEMINI}/models/${models[i]}${action}`, { method: "POST", headers: geminiHeaders(), body });
+      return await run((action) => `${GEMINI}/models/${models[i]}${action}`, ctrl.signal, last ? 2 : 0);
     } catch (err) {
-      if (!(err instanceof AIError) || err.status !== 429 || i === models.length - 1) throw err;
-      console.warn(`${models[i]} quota busy; trying ${models[i + 1]}`);
+      const status = ctrl.signal.aborted ? 504 : err instanceof AIError ? err.status : 0;
+      if (status === 429 || status === 503) {
+        const wait = err instanceof AIError && err.retryAfterMs ? err.retryAfterMs : 30_000;
+        busyUntil.set(models[i], Date.now() + Math.min(Math.max(wait, 30_000), 6 * 3600_000));
+      }
+      if (last || !(status === 429 || status >= 500)) {
+        if (ctrl.signal.aborted) throw new AIError("The AI took too long to answer. Please try again.", 504);
+        throw err;
+      }
+      console.warn(`${models[i]} ${status === 504 ? "too slow" : `busy (${status})`}; trying ${models[i + 1]}`);
+    } finally {
+      clearTimeout(timer);
     }
   }
 }
@@ -68,19 +102,24 @@ function key(name: string): string {
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** fetch with retry/backoff on rate limits (429) and temporary server errors. */
-async function call(url: string, init: RequestInit): Promise<Response> {
+async function call(url: string, init: RequestInit, retries = 2): Promise<Response> {
   for (let attempt = 0; ; attempt++) {
     const res = await fetch(url, init);
     if (res.ok) return res;
     const retryable = res.status === 429 || res.status >= 500;
-    if (retryable && attempt < 2) {
+    if (retryable && attempt < retries) {
       await sleep(1500 * 2 ** attempt);
       continue;
     }
     const body = await res.text().catch(() => "");
     console.error(`AI provider error ${res.status}: ${body.slice(0, 500)}`);
     if (res.status === 429) {
-      throw new AIError("The free AI quota is busy right now. Please wait a minute and try again.", 429);
+      const delay = body.match(/"retryDelay":\s*"(\d+)s"/);
+      throw new AIError(
+        "The free AI quota is busy right now. Please wait a minute and try again.",
+        429,
+        delay ? Number(delay[1]) * 1000 : undefined,
+      );
     }
     throw new AIError(`The AI service returned an error (${res.status}). Please try again.`);
   }
@@ -143,8 +182,10 @@ export async function generateText(o: GenerateOptions): Promise<string> {
     const data = (await res.json()) as { choices?: { message?: { content?: string } }[] };
     return data.choices?.[0]?.message?.content ?? "";
   }
-  const res = await callGemini(":generateContent", geminiBody(o));
-  return geminiText(await res.json());
+  return withGeminiModels(ANSWER_MS, async (url, signal, retries) => {
+    const res = await call(url(":generateContent"), { method: "POST", headers: geminiHeaders(), body: geminiBody(o), signal }, retries);
+    return geminiText(await res.json());
+  });
 }
 
 /** Asks for JSON matching `schema`; retries once with the validation error if it doesn't. */
@@ -167,14 +208,25 @@ export async function generateJSON<T>(schema: z.ZodType<T>, o: Omit<GenerateOpti
   throw new AIError("The AI returned an answer in an unexpected format. Please try again.");
 }
 
-/** Streams reply text chunks. */
+/** Streams reply text chunks. A Gemini model that has not started within FIRST_WORD_MS is swapped. */
 export async function* streamText(o: GenerateOptions): AsyncGenerator<string> {
-  const isGroq = provider() === "groq";
-  const res = isGroq
-    ? await call(`${GROQ}/chat/completions`, { method: "POST", headers: groqHeaders(), body: groqBody(o, true) })
-    : await callGemini(":streamGenerateContent?alt=sse", geminiBody(o));
-  if (!res.body) throw new AIError("No response from the AI service.");
+  if (provider() === "groq") {
+    yield* textChunks(await call(`${GROQ}/chat/completions`, { method: "POST", headers: groqHeaders(), body: groqBody(o, true) }), true);
+    return;
+  }
+  const { chunks, first } = await withGeminiModels(FIRST_WORD_MS, async (url, signal, retries) => {
+    const res = await call(url(":streamGenerateContent?alt=sse"), { method: "POST", headers: geminiHeaders(), body: geminiBody(o), signal }, retries);
+    const chunks = textChunks(res, false);
+    return { chunks, first: await chunks.next() };
+  });
+  if (first.done) return;
+  yield first.value;
+  yield* chunks;
+}
 
+/** The text pieces of a streamed (server-sent events) response. */
+async function* textChunks(res: Response, isGroq: boolean): AsyncGenerator<string> {
+  if (!res.body) throw new AIError("No response from the AI service.");
   const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
   let buffer = "";
   while (true) {
@@ -206,9 +258,7 @@ export async function readFile(file: { data: Uint8Array; mimeType: string }, ins
   if (!process.env.GEMINI_API_KEY) {
     throw new AIError("Reading PDFs, photos and voice notes needs GEMINI_API_KEY in .env.local.", 500);
   }
-  const res = await callGemini(
-    ":generateContent",
-    JSON.stringify({
+  const body = JSON.stringify({
       contents: [
         {
           role: "user",
@@ -219,9 +269,11 @@ export async function readFile(file: { data: Uint8Array; mimeType: string }, ins
         },
       ],
       generationConfig: { temperature: 0.1 },
-    }),
-  );
-  return geminiText(await res.json());
+    });
+  return withGeminiModels(ANSWER_MS, async (url, signal, retries) => {
+    const res = await call(url(":generateContent"), { method: "POST", headers: geminiHeaders(), body, signal }, retries);
+    return geminiText(await res.json());
+  });
 }
 
 export const EMBED_DIM = 768;

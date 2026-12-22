@@ -31,7 +31,8 @@ import { FeedbackButtons } from "./FeedbackButtons";
 type StreamEvent =
   | { type: "user"; message: Message }
   | { type: "text"; text: string }
-  | { type: "done"; message: Message | null; extraction?: { proposalCount?: number; outcomeRecorded?: boolean; error?: string } }
+  | { type: "done"; message: Message | null }
+  | { type: "extracted"; extraction?: { proposalCount?: number; outcomeRecorded?: boolean; error?: string } }
   | { type: "error"; error: string };
 
 /** How many user messages between automatic problem analyses. */
@@ -95,15 +96,20 @@ export function ChatPanel({ ws, actions }: { ws: WorkspaceData; actions: Actions
           } else if (ev.type === "text") {
             setStreaming(ev.text);
           } else if (ev.type === "done") {
+            // The reply is in: stop showing "thinking" while notes are still being saved.
             if (ev.message) ws.addMessage(ev.message);
             ok = true;
+            setStreaming(null);
+            setBusy(false);
+            ws.setSending(false);
+            window.dispatchEvent(new Event(ENTERPRISES_CHANGED));
+          } else if (ev.type === "extracted") {
             void ws.loadProposals();
             void ws.loadFacts();
             if (ev.extraction?.outcomeRecorded) {
               void ws.loadProblems();
               void ws.loadOutcomes();
             }
-            window.dispatchEvent(new Event(ENTERPRISES_CHANGED));
           } else if (ev.type === "error") {
             throw new Error(ev.error);
           }
@@ -114,10 +120,13 @@ export function ChatPanel({ ws, actions }: { ws: WorkspaceData; actions: Actions
       setError(err instanceof Error ? err.message : "Something went wrong.");
       setFailedText(message);
     } finally {
-      setBusy(false);
-      ws.setSending(false);
-      setStreaming(null);
-      setPendingUser(null);
+      // After "done" these were already reset, and a newer message may be in progress.
+      if (!ok) {
+        setBusy(false);
+        ws.setSending(false);
+        setStreaming(null);
+        setPendingUser(null);
+      }
     }
 
     if (ok) {
