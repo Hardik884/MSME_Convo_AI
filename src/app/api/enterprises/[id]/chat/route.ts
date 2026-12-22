@@ -5,6 +5,7 @@ import { buildContext, touchEnterprise, updateChatSummary } from "@/lib/ai/memor
 import { citedSources, dropUnknownCitations } from "@/lib/ai/citations";
 import { fillCalculations, fillStreamingCalculations } from "@/lib/calc";
 import { extractAndSave, type ExtractionResult } from "@/lib/ai/extract";
+import { needsExtraction } from "@/lib/ai/needs-extraction";
 import { streamText } from "@/lib/ai/provider";
 import { chatSystem } from "@/lib/ai/prompts";
 import { splitSuggestions, visibleStreamText } from "@/lib/ai/parse";
@@ -44,8 +45,11 @@ export async function POST(req: Request, ctx: RouteContext<"/api/enterprises/[id
         const send = (event: object) => controller.enqueue(encoder.encode(JSON.stringify(event) + "\n"));
         send({ type: "user", message: userMsg });
 
-        // Capability 1+2 (and 7): extraction runs in parallel with the reply.
-        const extraction: Promise<ExtractionResult | { error: string }> = extractAndSave(db, {
+        // Capability 1+2 (and 7): extraction runs in parallel with the reply. Plain questions and
+        // requests carry no new information, so they skip it (one AI request fewer).
+        const extraction: Promise<ExtractionResult | { error: string }> = !needsExtraction(text)
+          ? Promise.resolve({ factCount: 0, proposalCount: 0, outcomeRecorded: false })
+          : extractAndSave(db, {
           enterpriseId: id,
           messageId: userMsg.id,
           text,

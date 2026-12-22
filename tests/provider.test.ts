@@ -6,6 +6,7 @@ vi.mock("server-only", () => ({}));
 type Behaviour = "ok" | "quota" | "overloaded" | "hang";
 let behaviour: Record<string, Behaviour> = {};
 let calls: string[] = [];
+const bodies: Record<string, string> = {};
 
 function sse(text: string) {
   return new Response(`data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text }] } }] })}\n\n`);
@@ -18,6 +19,7 @@ beforeEach(() => {
   vi.stubGlobal("fetch", (url: string, init: RequestInit) => {
     const model = url.match(/models\/([^:]+)/)![1];
     calls.push(model);
+    bodies[model] = String(init.body);
     const b = behaviour[model] ?? "ok";
     if (b === "quota") return Promise.resolve(new Response('{"error":{"details":[{"retryDelay": "600s"}]}}', { status: 429 }));
     if (b === "overloaded") return Promise.resolve(new Response("{}", { status: 503 }));
@@ -49,6 +51,13 @@ describe("AI model switching", () => {
     calls = [];
     expect(await generateText({ system: "s", messages: [{ role: "user", content: "hi" }] })).toBe("from gemini-3.1-flash-lite");
     expect(calls).toEqual(["gemini-3.1-flash-lite"]);
+  });
+
+  it("uses the bigger models, thinking briefly, when both light models are out of quota", async () => {
+    behaviour = { "gemini-3.5-flash-lite": "quota", "gemini-3.1-flash-lite": "quota" };
+    expect(await streamAll()).toBe("from gemini-3.8-flash");
+    expect(JSON.parse(bodies["gemini-3.8-flash"]).generationConfig.thinkingConfig).toEqual({ thinkingLevel: "low" });
+    expect(JSON.parse(bodies["gemini-3.5-flash-lite"]).generationConfig.thinkingConfig).toBeUndefined();
   });
 
   it("moves on when a model is overloaded", async () => {

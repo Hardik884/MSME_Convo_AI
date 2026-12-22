@@ -33,6 +33,9 @@ const provider = () => (process.env.AI_PROVIDER ?? "gemini").toLowerCase();
 // only 20 free requests a day. Each model has its own free quota, so two of them share the load.
 const GEMINI_MODEL = "gemini-3.5-flash-lite";
 const GEMINI_FALLBACK_MODEL = "gemini-3.1-flash-lite";
+// Last resort when both light models are busy: bigger models, each with its own (small) daily quota.
+// They are told to think only briefly, so they start sooner.
+const GEMINI_LAST_RESORT = ["gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.6-flash"];
 
 /** How long a model may take to start its reply before the next model is tried. */
 const FIRST_WORD_MS = 12_000;
@@ -48,11 +51,16 @@ function model(): string {
   return provider() === "groq" ? "llama-3.3-70b-versatile" : GEMINI_MODEL;
 }
 
-/** Gemini models to try in order: the main one, then the fallback. Skips models that are busy. */
+/**
+ * Gemini models to try in order: the main one, then the backups (AI_FALLBACK_MODEL, a comma-separated
+ * list, or "none"). Skips models that are busy.
+ */
 function geminiModels(): string[] {
   const main = provider() === "gemini" ? model() : GEMINI_MODEL;
-  const fallback = process.env.AI_FALLBACK_MODEL || GEMINI_FALLBACK_MODEL;
-  const all = fallback === main || fallback === "none" ? [main] : [main, fallback];
+  const setting = process.env.AI_FALLBACK_MODEL?.trim();
+  const backups =
+    setting === "none" ? [] : setting ? setting.split(",").map((m) => m.trim()).filter(Boolean) : [GEMINI_FALLBACK_MODEL, ...GEMINI_LAST_RESORT];
+  const all = [...new Set([main, ...backups])];
   const ready = all.filter((m) => (busyUntil.get(m) ?? 0) <= Date.now());
   return ready.length ? ready : all;
 }
@@ -64,7 +72,7 @@ function geminiModels(): string[] {
  */
 async function withGeminiModels<T>(
   timeoutMs: number,
-  run: (url: (action: string) => string, signal: AbortSignal, retries: number) => Promise<T>,
+  run: (model: string, url: (action: string) => string, signal: AbortSignal, retries: number) => Promise<T>,
 ): Promise<T> {
   const models = geminiModels();
   for (let i = 0; ; i++) {
@@ -72,14 +80,15 @@ async function withGeminiModels<T>(
     const ctrl = new AbortController();
     const timer = last ? undefined : setTimeout(() => ctrl.abort(), timeoutMs);
     try {
-      return await run((action) => `${GEMINI}/models/${models[i]}${action}`, ctrl.signal, last ? 2 : 0);
+      return await run(models[i], (action) => `${GEMINI}/models/${models[i]}${action}`, ctrl.signal, last ? 2 : 0);
     } catch (err) {
       const status = ctrl.signal.aborted ? 504 : err instanceof AIError ? err.status : 0;
       if (status === 429 || status === 503) {
         const wait = err instanceof AIError && err.retryAfterMs ? err.retryAfterMs : 30_000;
         busyUntil.set(models[i], Date.now() + Math.min(Math.max(wait, 30_000), 6 * 3600_000));
       }
-      if (last || !(status === 429 || status >= 500)) {
+      // 400: this model rejected the request (e.g. a setting it does not support); another may not.
+      if (last || !(status === 400 || status === 429 || status >= 500)) {
         if (ctrl.signal.aborted) throw new AIError("The AI took too long to answer. Please try again.", 504);
         throw err;
       }
@@ -121,7 +130,7 @@ async function call(url: string, init: RequestInit, retries = 2): Promise<Respon
         delay ? Number(delay[1]) * 1000 : undefined,
       );
     }
-    throw new AIError(`The AI service returned an error (${res.status}). Please try again.`);
+    throw new AIError(`The AI service returned an error (${res.status}). Please try again.`, res.status >= 500 ? 502 : res.status);
   }
 }
 
@@ -139,7 +148,10 @@ export function mergeTurns(turns: ChatTurn[]): ChatTurn[] {
   return out;
 }
 
-function geminiBody(o: GenerateOptions) {
+/** Bigger Flash models think at length by default; a short think is enough here. */
+const thinksLong = (model: string) => /^gemini-3\.\d+-flash$/.test(model);
+
+function geminiBody(o: GenerateOptions, model: string) {
   return JSON.stringify({
     systemInstruction: { parts: [{ text: o.system }] },
     contents: mergeTurns(o.messages).map((m) => ({
@@ -149,6 +161,7 @@ function geminiBody(o: GenerateOptions) {
     generationConfig: {
       temperature: o.temperature ?? 0.4,
       ...(o.json ? { responseMimeType: "application/json" } : {}),
+      ...(thinksLong(model) ? { thinkingConfig: { thinkingLevel: "low" } } : {}),
     },
   });
 }
@@ -182,8 +195,8 @@ export async function generateText(o: GenerateOptions): Promise<string> {
     const data = (await res.json()) as { choices?: { message?: { content?: string } }[] };
     return data.choices?.[0]?.message?.content ?? "";
   }
-  return withGeminiModels(ANSWER_MS, async (url, signal, retries) => {
-    const res = await call(url(":generateContent"), { method: "POST", headers: geminiHeaders(), body: geminiBody(o), signal }, retries);
+  return withGeminiModels(ANSWER_MS, async (model, url, signal, retries) => {
+    const res = await call(url(":generateContent"), { method: "POST", headers: geminiHeaders(), body: geminiBody(o, model), signal }, retries);
     return geminiText(await res.json());
   });
 }
@@ -214,8 +227,8 @@ export async function* streamText(o: GenerateOptions): AsyncGenerator<string> {
     yield* textChunks(await call(`${GROQ}/chat/completions`, { method: "POST", headers: groqHeaders(), body: groqBody(o, true) }), true);
     return;
   }
-  const { chunks, first } = await withGeminiModels(FIRST_WORD_MS, async (url, signal, retries) => {
-    const res = await call(url(":streamGenerateContent?alt=sse"), { method: "POST", headers: geminiHeaders(), body: geminiBody(o), signal }, retries);
+  const { chunks, first } = await withGeminiModels(FIRST_WORD_MS, async (model, url, signal, retries) => {
+    const res = await call(url(":streamGenerateContent?alt=sse"), { method: "POST", headers: geminiHeaders(), body: geminiBody(o, model), signal }, retries);
     const chunks = textChunks(res, false);
     return { chunks, first: await chunks.next() };
   });
@@ -270,7 +283,7 @@ export async function readFile(file: { data: Uint8Array; mimeType: string }, ins
       ],
       generationConfig: { temperature: 0.1 },
     });
-  return withGeminiModels(ANSWER_MS, async (url, signal, retries) => {
+  return withGeminiModels(ANSWER_MS, async (model, url, signal, retries) => {
     const res = await call(url(":generateContent"), { method: "POST", headers: geminiHeaders(), body, signal }, retries);
     return geminiText(await res.json());
   });

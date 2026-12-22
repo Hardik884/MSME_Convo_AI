@@ -139,8 +139,11 @@ All AI calls go through `src/lib/ai/provider.ts`:
 - `AI_PROVIDER=groq` uses Groq (Llama 3.3 70B by default).
 - `AI_MODEL=...` picks another model. The default is `gemini-3.5-flash-lite`, which answers in 1-2
   seconds; when its free quota is busy, or it is slow to start, the app switches to
-  `gemini-3.1-flash-lite` by itself (`AI_FALLBACK_MODEL`). Bigger models such as `gemini-3.8-flash`
-  think for longer (often 30 seconds or more) and allow only 20 free requests a day.
+  `gemini-3.1-flash-lite` by itself. If both are busy it tries `gemini-3.8-flash`, `3.7-flash` and
+  `3.6-flash` (slower, 20 free requests a day each). `AI_FALLBACK_MODEL` sets your own comma-separated
+  backup list, or `none`.
+- Each model has its own free daily quota. Plain questions in chat use one AI request; messages
+  with new information use two (reply + saving notes).
 - Don't change `AI_EMBED_MODEL` once you have data: memory saved with one embedding model can't be
   searched with another.
 - To use a paid model (e.g. Claude) once you have clients, add a branch in `provider.ts`.
