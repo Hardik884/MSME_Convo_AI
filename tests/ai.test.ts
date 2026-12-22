@@ -1,4 +1,4 @@
-import { citedSources, dropUnknownCitations, linkCitations, stripCitations } from "@/lib/ai/citations";
+import { citedSources, dropUnknownCitations, linkCitations, normalizeCitations, stripCitations } from "@/lib/ai/citations";
 import { describe, expect, it } from "vitest";
 import { ExtractionSchema, ProblemsSchema, SolutionsSchema } from "@/lib/ai/schemas";
 import { parseJSONLoose, splitSuggestions, SUGGESTION_MARKER, visibleStreamText } from "@/lib/ai/parse";
@@ -115,5 +115,14 @@ describe("made-up citations", () => {
   it("are removed so every number shown can be opened", () => {
     const sources = [{ id: "S1", kind: "fact" as const, label: "", text: "" }];
     expect(dropUnknownCitations("Pays ₹200/kg [S4]. Sells 30 kg [S1].", sources)).toBe("Pays ₹200/kg. Sells 30 kg [S1].");
+  });
+});
+
+describe("grouped citations", () => {
+  it("are split so each number can be opened", () => {
+    expect(normalizeCitations("Uses 30 kg [S2, S3]. Pays [S4;5].")).toBe("Uses 30 kg [S2][S3]. Pays [S4][S5].");
+    const sources = ["S2", "S3"].map((id) => ({ id, kind: "fact" as const, label: id, text: id }));
+    expect(citedSources("₹6,000 a month [S2, S3].", sources).map((s) => s.id)).toEqual(["S2", "S3"]);
+    expect(linkCitations("x [S2, S3]")).toBe("x [2](#source-S2)[3](#source-S3)");
   });
 });

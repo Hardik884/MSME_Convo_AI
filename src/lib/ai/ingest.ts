@@ -6,6 +6,7 @@ import type { DocumentRow } from "@/lib/types";
 import { HttpError } from "@/lib/supabase/server";
 import { embed, generateJSON, readFile } from "./provider";
 import { documentSystem, librarySystem, readFileInstruction } from "./prompts";
+import { annotateAmounts } from "@/lib/indian-numbers";
 import { DocumentReadSchema, LibraryReadSchema } from "./schemas";
 import { readWebPage } from "@/lib/research";
 import { saveFacts, saveProposals } from "./extract";
@@ -60,7 +61,7 @@ export async function ingestDocument(db: SupabaseClient, doc: DocumentRow): Prom
     messages: [
       {
         role: "user",
-        content: `${context.text}\n\nDOCUMENT: ${doc.name}\n"""\n${text.slice(0, MAX_READ_CHARS)}\n"""\n${
+        content: `${context.text}\n\nDOCUMENT: ${doc.name}\n"""\n${annotateAmounts(text.slice(0, MAX_READ_CHARS))}\n"""\n${
           text.length > MAX_READ_CHARS ? "(Only the first part of the document is shown.)\n" : ""
         }\nReturn the JSON.`,
       },

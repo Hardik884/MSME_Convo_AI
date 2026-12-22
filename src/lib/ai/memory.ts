@@ -8,6 +8,7 @@ import { HttpError } from "@/lib/supabase/server";
 import { embed, generateText, type ChatTurn } from "./provider";
 import { chatSummarySystem } from "./prompts";
 import { stripCitations } from "./citations";
+import { annotateAmounts } from "@/lib/indian-numbers";
 
 export type EnterpriseContext = {
   enterprise: Enterprise;
@@ -233,7 +234,7 @@ ${outcomeText}${similarText ? `\n\nWHAT HAPPENED WITH SIMILAR ENTERPRISES WE SUP
     outcomes,
     history: history.map((m) => {
       // Old replies cite sources by numbers that no longer match, so those are removed.
-      const content = m.role === "assistant" ? stripCitations(m.content) : m.content;
+      const content = m.role === "assistant" ? stripCitations(m.content) : annotateAmounts(m.content);
       return { role: m.role, content: content.length > MAX_MESSAGE_CHARS ? content.slice(0, MAX_MESSAGE_CHARS) + "…" : content };
     }),
     sources,

@@ -130,9 +130,20 @@ enterprises, chats, team library, numbers and results.
 - **Sums are done by the app, not the AI.** The AI writes each calculation as `{{= 200*30}}` and
   the app puts in the exact result (`src/lib/calc.ts`). A calculation that cannot be worked out
   shows as "[check: …]".
+- **Hindi, Marathi and Hinglish.** Notes can be in any of these, typed or by voice. Facts are
+  saved in simple English, and spoken amounts get their exact number first ("dedh lakh" →
+  150000, `src/lib/indian-numbers.ts`). A question in Hindi or Marathi gets an answer in the same
+  language.
 - **Sources.** Chat replies mark what they rely on with small numbers. Tap a number, or
   **Based on … sources** under the reply, to see the note, document or profile it came from.
   The AI is told to say "I don't know" rather than guess.
+
+## Checking AI answers (test set)
+`npm run eval` sends 8 realistic cases to the real AI and checks the answers: notes in Hinglish,
+Hindi and Marathi, a plain question, a sum, a loan EMI, a question it cannot answer, and a question
+in Hindi. It uses 8 requests from your free quota, so run it after changing prompts or models.
+Answers vary a little, and a busy model can fail a case: run it again before changing anything.
+The cases are in `evals/answers.eval.ts`; add new ones there when you find a bad answer.
 
 ## Switching AI models later
 All AI calls go through `src/lib/ai/provider.ts`:

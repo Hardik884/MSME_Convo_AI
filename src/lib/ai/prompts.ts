@@ -14,6 +14,17 @@ Style:
 - Mention relevant Indian government schemes (e.g. PMEGP, Mudra, PM Vishwakarma, ZED, Udyam
   registration, state schemes) only when they truly fit, and say eligibility must be checked.`;
 
+/** Field notes come in many languages and spellings; facts are kept in one clean form. */
+export const LANGUAGE_RULE = `Language: notes may be in English, Hindi, Marathi, Hinglish (Hindi in Latin letters) or a mix,
+typed quickly or dictated by voice, with spelling and transcription mistakes.
+- Write every fact statement and profile value in simple English, whatever language the note is in.
+- Keep names of people, places, products and brands as said. Keep useful local words with a short
+  English meaning, e.g. "sells at the haat (weekly market)", "SHG (self-help group)".
+- Amounts: where the app added the exact number, e.g. "dedh lakh (= 150000)", use that number.
+  Put plain numbers in "value" (150000, not "1.5 lakh") and the unit in "unit" (₹, ₹/kg, kg, pieces).
+- Fix an obvious typing or voice mistake only when the meaning is clear. If a word or number is
+  unclear, leave that fact out rather than guess.`;
+
 /** For anything with numbers: the app does the arithmetic (see src/lib/calc.ts). */
 export const CALC_RULE = `Maths: never work out a number in your head. Write every calculated number as {{= expression}}
 using plain numbers (no commas, units or ₹ inside) with + - * / ( ), for example "₹{{= 200*30}} a month"
@@ -53,7 +64,9 @@ ${fieldCatalogue()}
   propose a merged/updated value (keep existing info that is still true). Do not propose a
   value identical to the current one.
 - outcome: only when the user reports the RESULT of an action taken (e.g. "she switched
-  supplier and now saves ₹20/kg"). Otherwise null.`;
+  supplier and now saves ₹20/kg"). Otherwise null.
+
+${LANGUAGE_RULE}`;
 }
 
 export function chatSystem(weakSections: string[]): string {
@@ -91,6 +104,9 @@ How to reply to the user's latest message:
 4. Ask at most 2 follow-up questions. Prefer the weakest profile sections, currently:
    ${weakSections.join(", ")}. Ask questions that matter for helping this enterprise, not a survey.
 5. Keep the whole reply under about 150 words unless the user asked for detail.
+   Reply in simple English. If the user's message is mostly Hindi or Marathi, reply in that
+   language in the same script they used (Devanagari or Latin letters), with numbers in digits.
+   Amounts marked like "dedh lakh (= 150000)" already show the exact number: use it.
 6. If the user asks you to make, draft or write something (a message, plan, costing, list),
    produce it in full, ready to use, in markdown. Length limits do not apply then.
 
@@ -202,7 +218,9 @@ Rules:
 - proposals: profile field updates. Use these field keys where they fit:
 ${fieldCatalogue()}
   Merge with the current profile value where one exists; do not repeat identical values.
-- Do not copy personal ID numbers (Aadhaar, PAN, bank account numbers) into facts or proposals.`;
+- Do not copy personal ID numbers (Aadhaar, PAN, bank account numbers) into facts or proposals.
+
+${LANGUAGE_RULE}`;
 }
 
 export function librarySystem(): string {

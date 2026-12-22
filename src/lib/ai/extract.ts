@@ -4,6 +4,7 @@ import { isSection, type Profile } from "@/lib/profile";
 import type { Problem } from "@/lib/types";
 import { embed, generateJSON } from "./provider";
 import { extractionSystem } from "./prompts";
+import { annotateAmounts } from "@/lib/indian-numbers";
 import { ExtractionSchema, type Extraction } from "./schemas";
 
 export type ExtractionResult = {
@@ -34,7 +35,7 @@ export async function extractAndSave(
     messages: [
       {
         role: "user",
-        content: `${args.contextText}\n\nNEW MESSAGE FROM THE USER:\n"""${args.text}"""\n\nReturn the JSON.`,
+        content: `${args.contextText}\n\nNEW MESSAGE FROM THE USER:\n"""${annotateAmounts(args.text)}"""\n\nReturn the JSON.`,
       },
     ],
   });
