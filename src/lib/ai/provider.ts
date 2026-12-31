@@ -33,14 +33,26 @@ const provider = () => (process.env.AI_PROVIDER ?? "gemini").toLowerCase();
 // only 20 free requests a day. Each model has its own free quota, so two of them share the load.
 const GEMINI_MODEL = "gemini-3.5-flash-lite";
 const GEMINI_FALLBACK_MODEL = "gemini-3.1-flash-lite";
-// Last resort when both light models are busy: bigger models, each with its own (small) daily quota.
-// They are told to think only briefly, so they start sooner.
-const GEMINI_LAST_RESORT = ["gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.6-flash"];
+// When both light models are busy: every other capable model with a free quota, best first (tried on
+// real chat and note-saving tasks, December 2026). The bigger models allow about 20 requests a day
+// each. The Gemma models are weaker but allow 14,400 a day, so they are the safety net at the end.
+const GEMINI_LAST_RESORT = [
+  "gemini-3-flash-preview",
+  "gemini-3.8-flash",
+  "gemini-3.6-flash",
+  "gemini-3.5-flash",
+  "gemini-helium",
+  "gemini-4-hydrogen",
+  "gemma-4-31b-it",
+  "gemma-4-26b-a4b-it",
+];
 
 /** How long a model may take to start its reply before the next model is tried. */
 const FIRST_WORD_MS = 12_000;
 /** How long a whole non-streamed answer may take before the next model is tried. */
 const ANSWER_MS = 45_000;
+/** All models together may take this many times the limit for one, so a long list never means a long wait. */
+const MAX_WAITS = 3;
 
 /** Model + key pairs that recently said they are out of quota or overloaded, and until when (per server). */
 const busyUntil = new Map<string, number>();
@@ -84,8 +96,8 @@ function geminiAttempts() {
 
 /**
  * Runs `run` with each Gemini model in turn. A model that is out of quota, overloaded or too slow
- * (no answer within `timeoutMs`) is left at once for the next one, instead of waiting and retrying.
- * Only the last model is retried.
+ * (no answer within `timeoutMs`) is left at once for the next one, instead of waiting and retrying,
+ * and is skipped for a while. Only the last model is retried.
  */
 async function withGeminiModels<T>(
   timeoutMs: number,
@@ -98,21 +110,28 @@ async function withGeminiModels<T>(
   ) => Promise<T>,
 ): Promise<T> {
   const attempts = geminiAttempts();
+  const deadline = Date.now() + timeoutMs * MAX_WAITS;
+  let quotaError: AIError | undefined;
   for (let i = 0; ; i++) {
     const { model, key: apiKey, id } = attempts[i];
     const last = i === attempts.length - 1;
     const ctrl = new AbortController();
-    const timer = last ? undefined : setTimeout(() => ctrl.abort(), timeoutMs);
+    const left = deadline - Date.now();
+    const timer = setTimeout(() => ctrl.abort(), last ? left : Math.min(timeoutMs, left));
     try {
       return await run(model, (action) => `${GEMINI}/models/${model}${action}`, ctrl.signal, last ? 2 : 0, geminiHeaders(apiKey.value));
     } catch (err) {
       const status = ctrl.signal.aborted ? 504 : err instanceof AIError ? err.status : 0;
-      if (status === 429 || status === 503) {
-        const wait = err instanceof AIError && err.retryAfterMs ? err.retryAfterMs : 30_000;
+      if (status === 429 && err instanceof AIError) quotaError = err;
+      if (status === 429 || status === 404 || status >= 500) {
+        // 404: the model was retired.
+        const wait = status === 404 ? 6 * 3600_000 : ((err instanceof AIError && err.retryAfterMs) || 30_000);
         busyUntil.set(id, Date.now() + Math.min(Math.max(wait, 30_000), 6 * 3600_000));
       }
       // 400: this model rejected the request (e.g. a setting it does not support); another may not.
-      if (last || !(status === 400 || status === 429 || status >= 500)) {
+      const tryNext = status === 400 || status === 404 || status === 429 || status >= 500;
+      if (last || !tryNext || Date.now() >= deadline) {
+        if (tryNext && quotaError) throw quotaError; // the most useful thing to tell the user
         if (ctrl.signal.aborted) throw new AIError("The AI took too long to answer. Please try again.", 504);
         throw err;
       }
@@ -174,10 +193,14 @@ export function mergeTurns(turns: ChatTurn[]): ChatTurn[] {
   return out;
 }
 
-/** Bigger Flash models think at length by default; a short think is enough here. */
-const thinksLong = (model: string) => /^gemini-3\.\d+-flash$/.test(model);
+/** Bigger models think at length by default; a short think is enough here, and starts the reply sooner. */
+function thinkingLevel(model: string): "low" | "minimal" | undefined {
+  if (/^gemini-(3(\.\d+)?-flash(-preview)?|4-[a-z]+|helium)$/.test(model)) return "low";
+  if (model.startsWith("gemma-4")) return "minimal";
+}
 
 function geminiBody(o: GenerateOptions, model: string) {
+  const level = thinkingLevel(model);
   return JSON.stringify({
     systemInstruction: { parts: [{ text: o.system }] },
     contents: mergeTurns(o.messages).map((m) => ({
@@ -187,14 +210,15 @@ function geminiBody(o: GenerateOptions, model: string) {
     generationConfig: {
       temperature: o.temperature ?? 0.4,
       ...(o.json ? { responseMimeType: "application/json" } : {}),
-      ...(thinksLong(model) ? { thinkingConfig: { thinkingLevel: "low" } } : {}),
+      ...(level ? { thinkingConfig: { thinkingLevel: level } } : {}),
     },
   });
 }
 
 function geminiText(data: unknown): string {
-  const d = data as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
-  return d.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("") ?? "";
+  const d = data as { candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] } }[] };
+  // Gemma also sends its thinking, marked as `thought`; that is not part of the answer.
+  return d.candidates?.[0]?.content?.parts?.map((p) => (p.thought ? "" : (p.text ?? ""))).join("") ?? "";
 }
 
 const geminiHeaders = (apiKey: string) => ({ "content-type": "application/json", "x-goog-api-key": apiKey });

@@ -150,8 +150,9 @@ All AI calls go through `src/lib/ai/provider.ts`:
 - `AI_PROVIDER=groq` uses Groq (Llama 3.3 70B by default).
 - `AI_MODEL=...` picks another model. The default is `gemini-3.5-flash-lite`, which answers in 1-2
   seconds; when its free quota is busy, or it is slow to start, the app switches to
-  `gemini-3.1-flash-lite` by itself. If both are busy it tries `gemini-3.8-flash`, `3.7-flash` and
-  `3.6-flash` (slower, 20 free requests a day each). `AI_FALLBACK_MODEL` sets your own comma-separated
+  `gemini-3.1-flash-lite` by itself. If both are busy it tries `gemini-3-flash-preview`,
+  `gemini-3.8-flash`, `3.6-flash`, `3.5-flash`, `gemini-helium` and `gemini-4-hydrogen` (about 20 free
+  requests a day each), and last the weaker `gemma-4` models (14,400 a day). `AI_FALLBACK_MODEL` sets your own comma-separated
   backup list, or `none`.
 - **More capacity:** set `GEMINI_BACKUP_API_KEY` to a key from a Google project with billing turned
   on. It is used only when every model is out of quota on the main key, so you pay only for the
